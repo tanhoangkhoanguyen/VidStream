@@ -1,0 +1,172 @@
+{
+ "id": 1,
+ "title": "music-2026",
+ "description": "",
+ "label_config": "<View>\n  <Header value=\"Keep: mark the part to keep (optional, whole clip by default). Merge: the movement continues into the neighbouring clip.\"/>\n  <Video name=\"video\" value=\"$video\" frameRate=\"$fps\"/>\n  <TimelineLabels name=\"segments\" toName=\"video\">\n    <Label value=\"Head movement\"/>\n    <Label value=\"Hand movement\"/>\n    <Label value=\"Foot tapping\"/>\n    <Label value=\"Keep\"/>\n  </TimelineLabels>\n  <Choices name=\"clip_class\" toName=\"video\" choice=\"single\" required=\"true\">\n    <Choice value=\"Reacting\"/>\n    <Choice value=\"Not reacting\"/>\n    <Choice value=\"Unclear\"/>\n  </Choices>\n  <Choices name=\"merge\" toName=\"video\" choice=\"single\">\n    <Choice value=\"Merge with previous clip\" alias=\"PREV\"/>\n    <Choice value=\"Merge with next clip\" alias=\"NEXT\"/>\n  </Choices>\n</View>",
+ "expert_instruction": "",
+ "show_instruction": false,
+ "show_skip_button": true,
+ "enable_empty_annotation": true,
+ "show_annotation_history": false,
+ "organization": 1,
+ "color": "#FFFFFF",
+ "maximum_annotations": 1,
+ "is_published": false,
+ "model_version": "",
+ "is_draft": false,
+ "created_by": {
+  "id": 1,
+  "first_name": "",
+  "last_name": "",
+  "email": "admin@vidstream.local",
+  "avatar": null
+ },
+ "created_at": "2026-11-26T19:16:21.953004Z",
+ "min_annotations_to_start_training": 0,
+ "start_training_on_annotation_update": false,
+ "show_collab_predictions": true,
+ "num_tasks_with_annotations": 0,
+ "task_number": 0,
+ "useful_annotation_number": 0,
+ "ground_truth_number": 0,
+ "skipped_annotations_number": 0,
+ "total_annotations_number": 0,
+ "total_predictions_number": 0,
+ "sampling": "Sequential sampling",
+ "show_ground_truth_first": false,
+ "annotator_evaluation_enabled": false,
+ "show_overlap_first": false,
+ "overlap_cohort_percentage": 100,
+ "task_data_login": null,
+ "task_data_password": null,
+ "control_weights": {
+  "merge": {
+   "type": "Choices",
+   "labels": {
+    "NEXT": 1.0,
+    "PREV": 1.0
+   },
+   "overall": 1.0
+  },
+  "segments": {
+   "type": "TimelineLabels",
+   "labels": {
+    "Keep": 1.0,
+    "Foot tapping": 1.0,
+    "Hand movement": 1.0,
+    "Head movement": 1.0
+   },
+   "overall": 1.0
+  },
+  "clip_class": {
+   "type": "Choices",
+   "labels": {
+    "Unclear": 1.0,
+    "Reacting": 1.0,
+    "Not reacting": 1.0
+   },
+   "overall": 1.0
+  }
+ },
+ "parsed_label_config": {
+  "merge": {
+   "type": "Choices",
+   "inputs": [
+    {
+     "type": "Video",
+     "value": "video",
+     "valueType": null
+    }
+   ],
+   "labels": [
+    "PREV",
+    "NEXT"
+   ],
+   "to_name": [
+    "video"
+   ],
+   "labels_attrs": {
+    "NEXT": {
+     "alias": "NEXT",
+     "value": "Merge with next clip"
+    },
+    "PREV": {
+     "alias": "PREV",
+     "value": "Merge with previous clip"
+    }
+   }
+  },
+  "segments": {
+   "type": "TimelineLabels",
+   "inputs": [
+    {
+     "type": "Video",
+     "value": "video",
+     "valueType": null
+    }
+   ],
+   "labels": [
+    "Head movement",
+    "Hand movement",
+    "Foot tapping",
+    "Keep"
+   ],
+   "to_name": [
+    "video"
+   ],
+   "labels_attrs": {
+    "Keep": {
+     "value": "Keep"
+    },
+    "Foot tapping": {
+     "value": "Foot tapping"
+    },
+    "Hand movement": {
+     "value": "Hand movement"
+    },
+    "Head movement": {
+     "value": "Head movement"
+    }
+   }
+  },
+  "clip_class": {
+   "type": "Choices",
+   "inputs": [
+    {
+     "type": "Video",
+     "value": "video",
+     "valueType": null
+    }
+   ],
+   "labels": [
+    "Reacting",
+    "Not reacting",
+    "Unclear"
+   ],
+   "to_name": [
+    "video"
+   ],
+   "labels_attrs": {
+    "Unclear": {
+     "value": "Unclear"
+    },
+    "Reacting": {
+     "value": "Reacting"
+    },
+    "Not reacting": {
+     "value": "Not reacting"
+    }
+   }
+  }
+ },
+ "evaluate_predictions_automatically": false,
+ "config_has_control_tags": true,
+ "skip_queue": "REQUEUE_FOR_OTHERS",
+ "reveal_preannotations_interactively": false,
+ "pinned_at": null,
+ "finished_task_number": 0,
+ "queue_total": 0,
+ "queue_done": 0,
+ "config_suitable_for_bulk_annotation": true,
+ "state": null
+}

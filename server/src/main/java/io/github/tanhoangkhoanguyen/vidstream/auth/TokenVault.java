@@ -2,7 +2,7 @@ package io.github.tanhoangkhoanguyen.vidstream.auth;
 
 import static java.time.ZoneOffset.UTC;
 
-import io.github.tanhoangkhoanguyen.vidstream.box.BoxHttp;
+import io.github.tanhoangkhoanguyen.vidstream.http.Http;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.concurrent.CompletableFuture;
@@ -64,7 +64,7 @@ public class TokenVault {
     var refresher = new RestClientRefreshTokenTokenResponseClient();
     refresher.setRestClient(
         RestClient.builder()
-            .requestFactory(BoxHttp.requestFactory())
+            .requestFactory(Http.requestFactory())
             .configureMessageConverters(
                 c -> c.addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter()))
             .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
