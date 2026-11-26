@@ -36,6 +36,12 @@ public class LabelStudioClient {
   public record S3Source(
       String title, String bucket, URI endpoint, String region, String keyId, String secret) {}
 
+  public record Webhook(long id, long project, String url, List<String> actions) {}
+
+  /** Annotations made, changed or deleted: what the server records. */
+  private static final List<String> WEBHOOK_ACTIONS =
+      List.of("ANNOTATION_CREATED", "ANNOTATION_UPDATED", "ANNOTATIONS_DELETED");
+
   private final RestClient http;
 
   public LabelStudioClient(RestClient.Builder builder, URI baseUrl, String token) {
@@ -117,5 +123,51 @@ public class LabelStudioClient {
         "region_name", source.region(),
         "aws_access_key_id", source.keyId(),
         "aws_secret_access_key", source.secret());
+  }
+
+  public List<Webhook> webhooks(long project) {
+    return http.get()
+        .uri("/api/webhooks?project={project}", project)
+        .retrieve()
+        .body(new ParameterizedTypeReference<>() {});
+  }
+
+  /**
+   * Label Studio resolves the URL's host here: an unknown host is a 500. Delivery is synchronous in
+   * the annotator's request, at most once (docs/spikes/label-studio/api.md).
+   */
+  public Webhook createWebhook(long project, URI url, Map<String, String> headers) {
+    return http.post()
+        .uri("/api/webhooks")
+        .body(webhook(project, url, headers))
+        .retrieve()
+        .body(Webhook.class);
+  }
+
+  /** PUT, the whole definition: a PATCH without {@code actions} clears them. */
+  public Webhook replaceWebhook(long id, long project, URI url, Map<String, String> headers) {
+    return http.put()
+        .uri("/api/webhooks/{id}", id)
+        .body(webhook(project, url, headers))
+        .retrieve()
+        .body(Webhook.class);
+  }
+
+  private static Map<String, Object> webhook(long project, URI url, Map<String, String> headers) {
+    return Map.of(
+        "project",
+        project,
+        "url",
+        url.toString(),
+        "send_payload",
+        true,
+        "send_for_all_actions",
+        false,
+        "headers",
+        headers,
+        "is_active",
+        true,
+        "actions",
+        WEBHOOK_ACTIONS);
   }
 }

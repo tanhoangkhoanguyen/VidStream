@@ -9,6 +9,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
 import java.net.URI;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.web.client.HttpClientErrorException;
@@ -43,6 +45,16 @@ class LabelStudioClientTest {
       {"project": 1, "title": "clips", "bucket": "clips-music-2026", "presign": false,
        "s3_endpoint": "http://s3.internal:3900", "region_name": "garage",
        "aws_access_key_id": "GK1", "aws_secret_access_key": "s"}
+      """;
+
+  static final URI HOOK = URI.create("http://hooks.internal:8080/internal/webhooks/label-studio/m");
+
+  static final String WEBHOOK =
+      """
+      {"project": 1, "url": "http://hooks.internal:8080/internal/webhooks/label-studio/m",
+       "send_payload": true, "send_for_all_actions": false,
+       "headers": {"X-Vidstream-Secret": "s"}, "is_active": true,
+       "actions": ["ANNOTATION_CREATED", "ANNOTATION_UPDATED", "ANNOTATIONS_DELETED"]}
       """;
 
   final LabelStudioClient client =
@@ -129,6 +141,33 @@ class LabelStudioClientTest {
 
     assertThat(client.createS3Storage(1, SOURCE).id()).isEqualTo(1);
     assertThat(client.updateS3Storage(1, 1, SOURCE).bucket()).isEqualTo("clips-music-2026");
+  }
+
+  @Test
+  void listsTheProjectsWebhooks() {
+    ls.stubFor(
+        get(urlPathEqualTo("/api/webhooks"))
+            .withQueryParam("project", equalTo("1"))
+            .willReturn(okJson(Fixtures.read("label-studio/webhooks.json"))));
+
+    var webhook = client.webhooks(1).getFirst();
+
+    assertThat(webhook.project()).isEqualTo(1);
+    assertThat(webhook.actions()).hasSize(3);
+  }
+
+  @Test
+  void createsAndReplacesTheWholeWebhook() {
+    var stored = okJson(Fixtures.read("label-studio/webhook.json"));
+    ls.stubFor(post("/api/webhooks").withRequestBody(equalToJson(WEBHOOK)).willReturn(stored));
+    ls.stubFor(
+        put(urlPathEqualTo("/api/webhooks/1"))
+            .withRequestBody(equalToJson(WEBHOOK))
+            .willReturn(stored));
+    var secret = Map.of("X-Vidstream-Secret", "s");
+
+    assertThat(client.createWebhook(1, HOOK, secret).id()).isEqualTo(1);
+    assertThat(client.replaceWebhook(1, 1, HOOK, secret).id()).isEqualTo(1);
   }
 
   @Test
