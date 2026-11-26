@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -23,6 +24,17 @@ public class LabelStudioClient {
       @JsonProperty("maximum_annotations") int maximumAnnotations) {}
 
   private record Projects(List<Project> results) {}
+
+  /** Label Studio never returns the keys. */
+  public record S3Storage(long id, String title, String bucket) {}
+
+  /**
+   * A dataset's bucket, read with its own read-only key (docs/spikes/clip-storage.md).
+   *
+   * @param endpoint as Label Studio reaches it, e.g. {@code http://s3.internal:3900}
+   */
+  public record S3Source(
+      String title, String bucket, URI endpoint, String region, String keyId, String secret) {}
 
   private final RestClient http;
 
@@ -66,5 +78,44 @@ public class LabelStudioClient {
         .body(Map.of("title", title, "maximum_annotations", 1))
         .retrieve()
         .body(Project.class);
+  }
+
+  public List<S3Storage> s3Storages(long project) {
+    return http.get()
+        .uri("/api/storages/s3?project={project}", project)
+        .retrieve()
+        .body(new ParameterizedTypeReference<>() {});
+  }
+
+  public S3Storage createS3Storage(long project, S3Source source) {
+    return http.post()
+        .uri("/api/storages/s3")
+        .body(s3(project, source))
+        .retrieve()
+        .body(S3Storage.class);
+  }
+
+  public S3Storage updateS3Storage(long id, long project, S3Source source) {
+    return http.patch()
+        .uri("/api/storages/s3/{id}", id)
+        .body(s3(project, source))
+        .retrieve()
+        .body(S3Storage.class);
+  }
+
+  /**
+   * Proxy mode ({@code presign: false}): Label Studio streams each clip, so Garage stays private.
+   * Label Studio checks the key reads the bucket; a key that cannot is a 500, not a 400.
+   */
+  private static Map<String, Object> s3(long project, S3Source source) {
+    return Map.of(
+        "project", project,
+        "title", source.title(),
+        "bucket", source.bucket(),
+        "presign", false,
+        "s3_endpoint", source.endpoint().toString(),
+        "region_name", source.region(),
+        "aws_access_key_id", source.keyId(),
+        "aws_secret_access_key", source.secret());
   }
 }

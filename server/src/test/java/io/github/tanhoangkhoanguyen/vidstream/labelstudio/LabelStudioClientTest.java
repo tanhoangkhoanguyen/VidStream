@@ -34,6 +34,17 @@ class LabelStudioClientTest {
 
   static final String SETTINGS = "{\"title\": \"music-2026\", \"maximum_annotations\": 1}";
 
+  static final LabelStudioClient.S3Source SOURCE =
+      new LabelStudioClient.S3Source(
+          "clips", "clips-music-2026", URI.create("http://s3.internal:3900"), "garage", "GK1", "s");
+
+  static final String S3 =
+      """
+      {"project": 1, "title": "clips", "bucket": "clips-music-2026", "presign": false,
+       "s3_endpoint": "http://s3.internal:3900", "region_name": "garage",
+       "aws_access_key_id": "GK1", "aws_secret_access_key": "s"}
+      """;
+
   final LabelStudioClient client =
       new LabelStudioClient(RestClient.builder(), URI.create(ls.baseUrl()), "admin-token");
 
@@ -94,6 +105,30 @@ class LabelStudioClientTest {
         patchRequestedFor(urlPathEqualTo("/api/projects/1"))
             .withHeader("Content-Length", matching("[1-9][0-9]*"))
             .withoutHeader("Transfer-Encoding"));
+  }
+
+  @Test
+  void listsTheProjectsS3Storages() {
+    ls.stubFor(
+        get(urlPathEqualTo("/api/storages/s3"))
+            .withQueryParam("project", equalTo("1"))
+            .willReturn(okJson(Fixtures.read("label-studio/s3-storages.json"))));
+
+    assertThat(client.s3Storages(1))
+        .containsExactly(new LabelStudioClient.S3Storage(1, "clips", "clips-music-2026"));
+  }
+
+  @Test
+  void createsAndUpdatesAnS3StorageInProxyMode() {
+    var stored = okJson(Fixtures.read("label-studio/s3-storage.json"));
+    ls.stubFor(post("/api/storages/s3").withRequestBody(equalToJson(S3)).willReturn(stored));
+    ls.stubFor(
+        patch(urlPathEqualTo("/api/storages/s3/1"))
+            .withRequestBody(equalToJson(S3))
+            .willReturn(stored));
+
+    assertThat(client.createS3Storage(1, SOURCE).id()).isEqualTo(1);
+    assertThat(client.updateS3Storage(1, 1, SOURCE).bucket()).isEqualTo("clips-music-2026");
   }
 
   @Test
