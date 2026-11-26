@@ -6,6 +6,9 @@ import java.security.GeneralSecurityException;
 import java.util.HexFormat;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
 
 /**
  * The secrets of each dataset's Label Studio, derived from one key: nothing to configure per
@@ -17,9 +20,16 @@ import javax.crypto.spec.SecretKeySpec;
  *
  * A new key means new secrets everywhere: Label Studio, Garage and Postgres.
  */
+@Component
+@Profile("web")
 public final class InstanceSecrets {
 
   private final SecretKeySpec key;
+
+  @Autowired
+  InstanceSecrets(LabelStudioProperties props) {
+    this(props.key());
+  }
 
   /**
    * @param key e.g. {@code openssl rand -hex 32}

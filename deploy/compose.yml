@@ -81,6 +81,7 @@ services:
       VIDSTREAM_ROLE: web
       VIDSTREAM_DATASETSFILE: file:/app/datasets.yml
       VIDSTREAM_DOMAIN: ${VIDSTREAM_DOMAIN:?}
+      VIDSTREAM_LABELSTUDIO_KEY: ${VIDSTREAM_LABELSTUDIO_KEY:?}
       VIDSTREAM_S3_ENDPOINT: http://s3.internal:3900
       # Where workers upload: Caddy passes only presigned PUTs to Garage.
       VIDSTREAM_S3_PUBLICENDPOINT: https://s3.${VIDSTREAM_DOMAIN:?}
