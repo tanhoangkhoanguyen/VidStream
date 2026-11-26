@@ -1,0 +1,34 @@
+package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import org.junit.jupiter.api.Test;
+
+class InstanceSecretsTest {
+
+  final InstanceSecrets secrets =
+      new InstanceSecrets("test-master-key-0123456789abcdef0123456789abcdef");
+
+  /** The same as the deploy's openssl gives (printf %s "token:music-2026" | openssl dgst ...). */
+  @Test
+  void matchesOpenssl() {
+    assertThat(secrets.apiToken("music-2026"))
+        .isEqualTo("b355dc0bca7d8d187f5408333daec5fb2bf96dc6");
+    assertThat(secrets.s3KeyId("music-2026")).isEqualTo("GK54d060c949e2a6dc633baba8");
+    assertThat(secrets.s3Secret("music-2026"))
+        .isEqualTo("06dd8ab37cbb740bf0ad3ffeda8dc9b5811cb110fbf7d849fff5bc152f97ce35");
+    assertThat(secrets.webhookSecret("music-2026"))
+        .isEqualTo("bb8a525015a9310580f01ace79f489fa6bff0df36c2b6382b5bb0446acbbd1c8");
+  }
+
+  @Test
+  void eachDatasetHasItsOwn() {
+    assertThat(secrets.apiToken("a")).isNotEqualTo(secrets.apiToken("b"));
+  }
+
+  @Test
+  void rejectsAShortKey() {
+    assertThatIllegalArgumentException().isThrownBy(() -> new InstanceSecrets("short"));
+  }
+}
