@@ -1,0 +1,29 @@
+{
+ "total_annotations": 0,
+ "total_predictions": 0,
+ "total": 2,
+ "tasks": [
+  {
+   "id": 1,
+   "data": {
+    "fps": 30,
+    "video": "/tasks/1/resolve/?fileuri=czM6Ly9jbGlwcy1tdXNpYy0yMDI2LzcvMDAwMDAtMy0xLm1wNA==",
+    "unit_id": 11,
+    "video_id": 7,
+    "unit_end_ms": 10000,
+    "unit_start_ms": 0
+   }
+  },
+  {
+   "id": 2,
+   "data": {
+    "fps": 30,
+    "video": "/tasks/2/resolve/?fileuri=czM6Ly9jbGlwcy1tdXNpYy0yMDI2LzcvMDAwMDEtMy0xLm1wNA==",
+    "unit_id": 12,
+    "video_id": 7,
+    "unit_end_ms": 20000,
+    "unit_start_ms": 10000
+   }
+  }
+ ]
+}

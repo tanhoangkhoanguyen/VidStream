@@ -3,6 +3,7 @@ package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.tanhoangkhoanguyen.vidstream.http.Http;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,6 +42,38 @@ public class LabelStudioClient {
   /** Annotations made, changed or deleted: what the server records. */
   private static final List<String> WEBHOOK_ACTIONS =
       List.of("ANNOTATION_CREATED", "ANNOTATION_UPDATED", "ANNOTATIONS_DELETED");
+
+  /**
+   * A unit to label, as a task's data.
+   *
+   * @param video the clip, {@code s3://<bucket>/<key>}: the project's storage streams it
+   * @param fps the dataset's, for the player's frame steps
+   */
+  public record NewTask(
+      String video,
+      @JsonProperty("unit_id") long unitId,
+      @JsonProperty("video_id") long videoId,
+      @JsonProperty("unit_start_ms") long unitStartMs,
+      @JsonProperty("unit_end_ms") long unitEndMs,
+      int fps) {}
+
+  /** A task with the keys VidStream put in its data. */
+  public record Task(long id, TaskData data) {}
+
+  public record TaskData(
+      @JsonProperty("unit_id") long unitId, @JsonProperty("video_id") long videoId) {}
+
+  private record Tasks(List<Task> tasks, int total) {}
+
+  private record Imported(@JsonProperty("task_count") int taskCount) {}
+
+  static final int PAGE_SIZE = 1000;
+
+  // Data Manager filter: exact number match on the task's data.
+  private static final String VIDEO_FILTER =
+      "{\"filters\": {\"conjunction\": \"and\", \"items\": [{\"filter\":"
+          + " \"filter:tasks:data.video_id\", \"operator\": \"equal\", \"type\": \"Number\","
+          + " \"value\": %d}]}}";
 
   private final RestClient http;
 
@@ -151,6 +184,37 @@ public class LabelStudioClient {
         .body(webhook(project, url, headers))
         .retrieve()
         .body(Webhook.class);
+  }
+
+  /** One request; Label Studio returns how many it made, not their IDs. */
+  public int importTasks(long project, List<NewTask> tasks) {
+    return http.post()
+        .uri("/api/projects/{id}/import", project)
+        .body(tasks)
+        .retrieve()
+        .body(Imported.class)
+        .taskCount();
+  }
+
+  /** The video's tasks, with only their IDs and data; one request per {@link #PAGE_SIZE}. */
+  public List<Task> tasksOfVideo(long project, long videoId) {
+    var tasks = new ArrayList<Task>();
+    for (int page = 1; ; page++) {
+      var batch =
+          http.get()
+              .uri(
+                  "/api/tasks?project={project}&query={query}&include=id,data&page_size={size}"
+                      + "&page={page}",
+                  project,
+                  VIDEO_FILTER.formatted(videoId),
+                  PAGE_SIZE,
+                  page)
+              .retrieve()
+              .body(Tasks.class);
+      tasks.addAll(batch.tasks());
+      // A page past the last is a 404: stop at the total.
+      if (batch.tasks().isEmpty() || tasks.size() >= batch.total()) return tasks;
+    }
   }
 
   private static Map<String, Object> webhook(long project, URI url, Map<String, String> headers) {

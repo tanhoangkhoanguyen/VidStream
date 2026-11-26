@@ -1,6 +1,7 @@
 package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.badRequest;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -18,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -168,6 +170,39 @@ class LabelStudioClientTest {
 
     assertThat(client.createWebhook(1, HOOK, secret).id()).isEqualTo(1);
     assertThat(client.replaceWebhook(1, 1, HOOK, secret).id()).isEqualTo(1);
+  }
+
+  @Test
+  void importsTasksInOneRequest() {
+    ls.stubFor(
+        post("/api/projects/1/import")
+            .withRequestBody(
+                equalToJson(
+                    """
+                    [{"video": "s3://clips-music-2026/7/00000-3-1.mp4", "unit_id": 11,
+                      "video_id": 7, "unit_start_ms": 0, "unit_end_ms": 10000, "fps": 30}]
+                    """))
+            .willReturn(okJson(Fixtures.read("label-studio/import.json")).withStatus(201)));
+    var task =
+        new LabelStudioClient.NewTask("s3://clips-music-2026/7/00000-3-1.mp4", 11, 7, 0, 10000, 30);
+
+    assertThat(client.importTasks(1, List.of(task))).isEqualTo(1);
+  }
+
+  @Test
+  void listsOnlyTheVideosTasks() {
+    ls.stubFor(
+        get(urlPathEqualTo("/api/tasks"))
+            .withQueryParam("project", equalTo("1"))
+            .withQueryParam("query", containing("\"filter:tasks:data.video_id\""))
+            .withQueryParam("query", containing("\"value\": 7}"))
+            .withQueryParam("include", equalTo("id,data"))
+            .withQueryParam("page", equalTo("1"))
+            .willReturn(okJson(Fixtures.read("label-studio/tasks.json"))));
+
+    assertThat(client.tasksOfVideo(1, 7))
+        .extracting(t -> t.id() + ":" + t.data().unitId() + ":" + t.data().videoId())
+        .containsExactly("1:11:7", "2:12:7");
   }
 
   @Test
