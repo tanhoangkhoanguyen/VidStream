@@ -8,18 +8,23 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Caddy {@code forward_auth} for {@code <dataset>.<domain>}: 200 lets the request into that
- * dataset's Label Studio, 401 blocks it. Session only, no Box call: it runs on every request.
+ * dataset's Label Studio, 401 blocks it. Session only, no Box call: it runs on every request. A 200
+ * names the user, whom Label Studio signs in (docs/spikes/label-studio/sso.md).
  */
 @RestController
 @Profile("web")
 class GateController {
 
   static final String PATH = "/internal/gate";
+
+  /** The member's Box login, an email: their Label Studio account. */
+  static final String USER_HEADER = "X-Vidstream-User";
 
   private final String suffix;
 
@@ -36,7 +41,10 @@ class GateController {
     var host = request.getServerName().toLowerCase(Locale.ROOT);
     if (auth == null || !host.endsWith(suffix)) return status(false);
     var dataset = host.substring(0, host.length() - suffix.length());
-    return status(DatasetAuthorities.names(auth).contains(dataset));
+    if (!DatasetAuthorities.names(auth).contains(dataset)) return status(false);
+    var login = auth.getPrincipal() instanceof OAuth2User user ? user.getAttribute("login") : null;
+    if (!(login instanceof String email) || email.isBlank()) return status(false);
+    return ResponseEntity.ok().header(USER_HEADER, email).build();
   }
 
   private static ResponseEntity<Void> status(boolean allowed) {

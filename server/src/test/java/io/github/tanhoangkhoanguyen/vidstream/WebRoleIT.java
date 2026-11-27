@@ -126,12 +126,20 @@ class WebRoleIT {
 
   @Test
   void gateLetsMembersIntoTheirDatasetsOnly() {
-    var member = oauth2Login().authorities(DatasetAuthorities.of("a"));
-    assertThat(gate("a.vidstream.test").with(member)).hasStatus(HttpStatus.OK);
+    var member =
+        oauth2Login()
+            .attributes(a -> a.put("login", "member@example.edu"))
+            .authorities(DatasetAuthorities.of("a"));
+    assertThat(gate("a.vidstream.test").with(member))
+        .hasStatus(HttpStatus.OK)
+        .hasHeader("X-Vidstream-User", "member@example.edu");
     assertThat(gate("A.Vidstream.Test").with(member)).hasStatus(HttpStatus.OK);
     assertThat(gate("b.vidstream.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(gate("a.other.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(gate("vidstream.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);
+    // No login: no one for Label Studio to sign in.
+    assertThat(gate("a.vidstream.test").with(oauth2Login().authorities(DatasetAuthorities.of("a"))))
+        .hasStatus(HttpStatus.UNAUTHORIZED);
   }
 
   @Test
