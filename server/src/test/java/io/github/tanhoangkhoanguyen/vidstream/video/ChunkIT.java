@@ -71,7 +71,7 @@ class ChunkIT {
   @BeforeEach
   void setUp() {
     var ffmpeg = new Ffmpeg(new Ffprobe());
-    chunk = new ChunkJob(jdbc, (dataset, file) -> server.url(file), store);
+    chunk = new ChunkJob(jdbc, (dataset, file) -> server.url(file), store, event -> {});
     var source = mock(JobSource.class);
     when(source.uploads(any(), any()))
         .thenAnswer(call -> chunk.uploads(call.getArgument(0), call.getArgument(1)));

@@ -2,6 +2,7 @@ package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
+import io.github.tanhoangkhoanguyen.vidstream.video.VideoClipped;
 import java.time.Duration;
 import java.util.concurrent.Semaphore;
 import org.slf4j.Logger;
@@ -12,10 +13,11 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Runs the importer on one background thread: at startup for videos left CLIPPED, when woken, and
- * every minute while an import fails (its instance down, say). Idle otherwise.
+ * Runs the importer on one background thread: at startup for videos left CLIPPED, when a video is
+ * clipped, and every minute while an import fails (its instance down, say). Idle otherwise.
  */
 @Component
 @Profile("web")
@@ -50,8 +52,13 @@ public class TaskImports {
     Thread.ofVirtual().name("task-imports").start(this::run);
   }
 
-  /** A video was clipped: imports it soon. */
-  public void wake() {
+  /** After the commit: the import, on its own connection, must see the video CLIPPED. */
+  @TransactionalEventListener
+  void onClipped(VideoClipped event) {
+    wake();
+  }
+
+  void wake() {
     wakeups.release();
   }
 

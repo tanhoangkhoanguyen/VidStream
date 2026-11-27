@@ -11,6 +11,7 @@ import io.github.tanhoangkhoanguyen.vidstream.storage.ClipStore;
 import io.github.tanhoangkhoanguyen.vidstream.worker.JobSource.Blob;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -63,7 +64,8 @@ class ChunkCommitIT {
   @Test
   void exactlyOneOfChunksCommittingAtOnceClipsTheVideo() throws Exception {
     // Commit touches no object: the store is never called.
-    var chunk = new ChunkJob(jdbc, (d, file) -> null, mock(ClipStore.class));
+    var clipped = new ConcurrentLinkedQueue<Object>();
+    var chunk = new ChunkJob(jdbc, (d, file) -> null, mock(ClipStore.class), clipped::add);
     for (int round = 0; round < ROUNDS; round++) {
       long video = probedVideo("v" + round);
       var jobs = new ArrayList<Job>();
@@ -95,6 +97,7 @@ class ChunkCommitIT {
           .as("round %d", round)
           .isEqualTo("CLIPPED " + CLIPS);
     }
+    assertThat(clipped).hasSize(ROUNDS);
   }
 
   /** CLIPS clips of 10 s, one CHUNK job each. */
