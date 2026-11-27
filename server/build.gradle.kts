@@ -73,6 +73,15 @@ tasks.test {
   exclude("**/*IT.class")
 }
 
+// The patched Label Studio, for the ITs that run it. Built by the Docker CLI: Testcontainers' builder
+// has no BuildKit, which the Dockerfile's heredocs need. Docker's cache makes a rerun quick.
+val labelStudioImage =
+  tasks.register<Exec>("labelStudioImage") {
+    val context = rootProject.file("deploy/label-studio")
+    inputs.dir(context)
+    commandLine("docker", "build", "-q", "-t", "vidstream-label-studio:it", context.path)
+  }
+
 val integrationTest =
   tasks.register<Test>("integrationTest") {
     description = "Runs *IT tests against containers."
@@ -82,6 +91,7 @@ val integrationTest =
     useJUnitPlatform()
     include("**/*IT.class")
     shouldRunAfter(tasks.test)
+    dependsOn(labelStudioImage)
   }
 
 // Coverage counts unit and integration tests together.
