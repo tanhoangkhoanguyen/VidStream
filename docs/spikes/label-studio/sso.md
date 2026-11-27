@@ -27,7 +27,7 @@ route {
 ```
 
 The middleware:
-- trusts the user header only with the right `X-Vidstream-Gate` secret (constant-time compare);
+- trusts the user header only with the right `X-Vidstream-Gate` secret (constant-time compare), and only as a single email: uwsgi joins a client's `X_Vidstream_User` to it ([k3s.md](../k3s.md));
 - on first sign-in, sets `username`, an unusable password, membership of the one organization (`org.add_user`) and the active organization;
 - sets `session['last_login']`.
 
