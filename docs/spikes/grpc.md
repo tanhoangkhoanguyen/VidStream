@@ -8,7 +8,7 @@ Goal: workers take jobs over gRPC (#166): one server-streaming `Claim` that push
 |---|---|
 | Versions | Boot 4.1 manages gRPC itself: `spring-boot-starter-grpc-server` / `-client` (spring-grpc 1.1.2, grpc-java 1.84.1, protobuf 4.36.2). No extra BOM. |
 | Server | Netty on its own port, `spring.grpc.server.port` (default 9090); Tomcat keeps `server.port`. Every `BindableService` bean is served. |
-| Codegen | Gradle plugin `com.google.protobuf` **0.9.6**; the project only declares `protobuf { plugins { create("grpc") } }`. Boot then sets `protoc` and `protoc-gen-grpc-java`, versions aligned with the runtime classpath. |
+| Codegen | A small `generateProto` task runs `protoc` and `protoc-gen-grpc-java` (Maven, by OS classifier), not the protobuf Gradle plugin (pitfalls). The gRPC plugin's version comes from the Boot BOM; `protoc` is pinned to Boot's `protobuf-java`. |
 | Auth | A `@GlobalServerInterceptor` bean reads `authorization` from the metadata; a bad token closes the call `UNAUTHENTICATED` (unary and stream alike). |
 | Also served by default | `grpc.health.v1.Health` and server reflection. |
 
@@ -27,8 +27,8 @@ Goal: workers take jobs over gRPC (#166): one server-streaming `Claim` that push
 
 | Pitfall | Effect | Fix |
 |---|---|---|
-| Protobuf plugin 0.10.x | `Could not find com.google.protobuf:protoc:.`: Boot 4.1.2 cannot align its version | Use 0.9.6 |
-| Declaring the `grpc` plugin on the generate tasks too | "PluginOptions with name 'grpc' already exists": Boot adds it | Declare it only under `protobuf.plugins` |
+| Protobuf Gradle plugin, 0.9.6 and 0.10.1, on Gradle 9.9 | `generateProto` holds a `Project`: the configuration cache fails. 0.10.x also leaves `protoc` and the gRPC plugin without versions (Boot 4.1.2 aligns them for 0.9.6 only) | Our own `generateProto` task |
+| `import "google/protobuf/empty.proto"` | Needs the well-known types on the proto path | A `Done` message of our own |
 | Server keepalive default `2h` | A worker gone without a TCP close (network loss) holds its stream for hours | `spring.grpc.server.keepalive.time` ~1m. Behind a proxy, pings stop at the proxy (HTTP/2 PING is per hop): the lease timeout stays the backstop. |
 | `keepalive.permit.time` default `5m` | A client pinging the server more often is cut off (`GOAWAY too_many_pings`) | Match it to the worker's keepalive |
 | Crash seen as `INTERNAL` through a proxy | Retrying only on `UNAVAILABLE` would stop the worker | Reconnect with backoff on any status but `UNAUTHENTICATED` / `PERMISSION_DENIED` |

@@ -1,5 +1,7 @@
 [versions]
 spring-boot = "4.1.2"
+# Boot's protobuf-java: a protoc newer than the runtime fails at class load.
+protoc = "4.36.2"
 google-java-format = "2.0.0"
 aws-sdk = "2.57.9"
 
@@ -13,6 +15,10 @@ micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-p
 spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
 spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-starter-grpc-client = { module = "org.springframework.boot:spring-boot-starter-grpc-client" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
+protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protoc" }
+grpc-protoc-plugin = { module = "io.grpc:protoc-gen-grpc-java" }
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 aws-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }

@@ -39,6 +39,8 @@ dependencies {
   implementation(libs.spring.boot.starter.restclient)
   implementation(libs.spring.boot.starter.flyway)
   implementation(libs.jackson.dataformat.yaml)
+  implementation(libs.spring.boot.starter.grpc.client)
+  implementation(libs.grpc.protobuf)
   implementation(platform(libs.aws.bom))
   // On the JDK's HTTP client: Apache HttpClient on the classpath would become Spring's default
   // for every RestClient (it follows redirects). No async Netty client either.
@@ -64,8 +66,82 @@ dependencies {
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// The worker protocol: Java from src/main/proto. Not the protobuf Gradle plugin: it breaks the
+// configuration cache (docs/spikes/grpc.md).
+val protocClassifier =
+  System.getProperty("os.name").lowercase().let { os ->
+    val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "aarch_64" else "x86_64"
+    when {
+      os.startsWith("windows") -> "windows"
+      os.startsWith("mac") -> "osx"
+      else -> "linux"
+    } + "-" + arch
+  }
+
+fun tool(lib: Provider<MinimalExternalModuleDependency>): Configuration =
+  configurations.detachedConfiguration(
+    dependencies.platform(libs.spring.boot.bom.get()),
+    dependencies.create(lib.get()).apply {
+      (this as ExternalModuleDependency).artifact {
+        classifier = protocClassifier
+        extension = "exe"
+      }
+    },
+  )
+
+abstract class Protoc : DefaultTask() {
+  @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val protoc: ConfigurableFileCollection
+  @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val grpc: ConfigurableFileCollection
+  @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val protos: DirectoryProperty
+  @get:OutputDirectory abstract val out: DirectoryProperty
+  @get:Inject abstract val exec: ExecOperations
+  @get:Inject abstract val fs: FileSystemOperations
+
+  @TaskAction
+  fun run() {
+    // Copies: the executable bit cannot be set on Gradle's cache.
+    fun executable(files: ConfigurableFileCollection, name: String): String {
+      val copy = temporaryDir.resolve(name)
+      files.singleFile.copyTo(copy, overwrite = true).setExecutable(true)
+      return copy.path
+    }
+    val protocExe = executable(protoc, "protoc.exe")
+    val grpcExe = executable(grpc, "protoc-gen-grpc-java.exe")
+    val dir = out.get().asFile
+    fs.delete { delete(dir) }
+    dir.mkdirs()
+    val sources = protos.get().asFileTree.matching { include("**/*.proto") }.files.map { it.path }
+    exec.exec {
+      commandLine(
+        listOf(
+          protocExe,
+          "--proto_path=" + protos.get().asFile.path,
+          "--plugin=protoc-gen-grpc-java=" + grpcExe,
+          "--java_out=" + dir.path,
+          "--grpc-java_out=@generated=omit:" + dir.path,
+        ) + sources
+      )
+    }
+  }
+}
+
+val generateProto =
+  tasks.register<Protoc>("generateProto") {
+    protoc.from(tool(libs.protobuf.protoc))
+    grpc.from(tool(libs.grpc.protoc.plugin))
+    protos = layout.projectDirectory.dir("src/main/proto")
+    out = layout.buildDirectory.dir("generated/sources/proto")
+  }
+
+sourceSets.main { java.srcDir(generateProto.flatMap { it.out }) }
+
 // `check` fails on unformatted code; `spotlessApply` fixes it.
-spotless { java { googleJavaFormat(libs.versions.google.java.format.get()) } }
+spotless {
+  java {
+    target("src/**/*.java") // Not the generated sources.
+    googleJavaFormat(libs.versions.google.java.format.get())
+  }
+}
 
 // `*Test`: unit, no I/O. `*IT`: containers, needs Docker.
 tasks.test {
@@ -102,7 +178,7 @@ tasks.withType<JacocoReportBase>().configureEach {
 tasks.jacocoTestCoverageVerification {
   finalizedBy(tasks.jacocoTestReport)
   // Left out of the gate. A pattern that matches nothing fails the build.
-  val excludes = listOf("**/VidStreamApplication.class")
+  val excludes = listOf("**/VidStreamApplication.class", "**/vidstream/proto/**")
   val classes = sourceSets.main.get().output.classesDirs
   classDirectories.setFrom(classes.asFileTree.matching { exclude(excludes) })
   violationRules {
