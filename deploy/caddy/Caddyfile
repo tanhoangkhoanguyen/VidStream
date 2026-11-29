@@ -2,6 +2,10 @@
 	handle /internal/* {
 		respond 404
 	}
+	# Workers' jobs (jobs.proto): gRPC to the web node's Netty port.
+	handle /vidstream.worker.v1.Jobs/* {
+		reverse_proxy h2c://web:9090
+	}
 	reverse_proxy web:8080
 }
 

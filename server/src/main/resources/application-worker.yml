@@ -7,7 +7,7 @@ spring:
       # A gRPC client only.
       enabled: false
   autoconfigure:
-    # No database: workers reach the queue through the worker API only.
+    # No database: workers reach the queue through the web node's jobs (jobs.proto) only.
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
       - org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration
