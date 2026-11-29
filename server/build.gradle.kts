@@ -39,6 +39,7 @@ dependencies {
   implementation(libs.spring.boot.starter.restclient)
   implementation(libs.spring.boot.starter.flyway)
   implementation(libs.jackson.dataformat.yaml)
+  implementation(libs.spring.boot.starter.grpc.server)
   implementation(libs.spring.boot.starter.grpc.client)
   implementation(libs.grpc.protobuf)
   implementation(platform(libs.aws.bom))
@@ -62,6 +63,7 @@ dependencies {
   testImplementation(libs.testcontainers.postgresql)
   testImplementation(libs.archunit.junit5)
   testImplementation(libs.wiremock.standalone)
+  testImplementation(libs.grpc.inprocess)
   testImplementation(libs.awaitility)
   testRuntimeOnly(libs.junit.platform.launcher)
 }

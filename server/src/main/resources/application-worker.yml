@@ -2,6 +2,10 @@
 server:
   port: -1
 spring:
+  grpc:
+    server:
+      # A gRPC client only.
+      enabled: false
   autoconfigure:
     # No database: workers reach the queue through the worker API only.
     exclude:

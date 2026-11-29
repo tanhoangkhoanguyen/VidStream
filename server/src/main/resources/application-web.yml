@@ -15,6 +15,18 @@ server:
         secure: true
         same-site: lax
 spring:
+  grpc:
+    server:
+      # Workers' jobs (jobs.proto), on Netty; Tomcat keeps the pages.
+      port: 9090
+      reflection:
+        enabled: false
+      keepalive:
+        # A worker gone without a TCP close frees its claim within a minute or two.
+        time: 1m
+        permit:
+          # Workers ping every minute; faster would be refused (docs/spikes/grpc.md).
+          time: 30s
   datasource:
     hikari:
       # Virtual threads are unbounded; the pool caps concurrent DB work.
