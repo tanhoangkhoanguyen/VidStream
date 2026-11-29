@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,10 +60,7 @@ public class Worker implements SmartLifecycle {
   /** A few beats per lease: one missed beat does not lose the job. */
   static final Duration HEARTBEAT = JobQueue.LEASE.dividedBy(3);
 
-  /**
-   * Past a waiting claim's end ({@code vidstream.dispatch.claim-wait}, 20 s by default), within
-   * Docker's stop grace period (compose {@code stop_grace_period}, 30 s).
-   */
+  /** For a cancelled job's release, within Docker's stop grace period (30 s). */
   static final Duration STOP_TIMEOUT = Duration.ofSeconds(25);
 
   private final JobSource source;
@@ -75,6 +73,10 @@ public class Worker implements SmartLifecycle {
   private final String host = hostname();
   private final List<Thread> threads = new ArrayList<>();
   private final Set<Future<?>> inFlight = ConcurrentHashMap.newKeySet();
+
+  /** Slots waiting for a job: stop() interrupts them. */
+  private final Set<Thread> claiming = ConcurrentHashMap.newKeySet();
+
   private volatile boolean running;
   private volatile CountDownLatch stopped;
 
@@ -117,13 +119,14 @@ public class Worker implements SmartLifecycle {
 
   /**
    * Claims nothing new; cancels running jobs and releases them, so other workers take them. A
-   * waiting claim is left to end: cancelled, the server would still lease it a job, stuck until the
-   * lease expires; a job it returns is released.
+   * waiting claim is interrupted: the server gives back a job it claimed meanwhile; a job it
+   * already returned is released.
    */
   @Override
   public void stop() {
     running = false;
     stopped.countDown();
+    claiming.forEach(Thread::interrupt);
     inFlight.forEach(task -> task.cancel(true));
     var deadline = Instant.now().plus(STOP_TIMEOUT);
     try {
@@ -144,9 +147,10 @@ public class Worker implements SmartLifecycle {
     long retry = MIN_RETRY.toMillis();
     while (running) {
       try {
-        source.claim(worker, claimableTypes()).ifPresent(this::process);
+        claim(worker).ifPresent(this::process);
         retry = MIN_RETRY.toMillis();
       } catch (RuntimeException e) {
+        if (!running) return; // Interrupted by stop().
         log.error("Worker {}: job source unreachable", worker, e);
         try {
           // Jitter: slots on all nodes do not retry in step.
@@ -157,6 +161,18 @@ public class Worker implements SmartLifecycle {
         }
         retry = Math.min(retry * 2, MAX_RETRY.toMillis());
       }
+    }
+  }
+
+  private Optional<Assignment> claim(String worker) {
+    var slot = Thread.currentThread();
+    claiming.add(slot);
+    try {
+      return source.claim(worker, claimableTypes());
+    } finally {
+      claiming.remove(slot);
+      // A stop() just after the claim: process() sees it and releases the job.
+      Thread.interrupted();
     }
   }
 

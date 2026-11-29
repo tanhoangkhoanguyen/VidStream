@@ -339,30 +339,29 @@ class WorkerIT {
   }
 
   @Test
-  void stopLetsAWaitingClaimEndAndReleasesItsJob() throws Exception {
+  void stopInterruptsAWaitingClaim() throws Exception {
     notifications = new JobNotifications(db);
     notifications.start();
     var fake = new Fake(Type.PROBE, false, j -> {});
+    // Far longer than the stop may take: only an interrupt ends the claim in time.
     var source =
         new JobService(
-            queue, jdbc, List.of(fake), storeCapacity, notifications, Duration.ofSeconds(2));
+            queue, jdbc, List.of(fake), storeCapacity, notifications, Duration.ofMinutes(5));
     worker = new Worker(source, List.of(fake), new WorkerProperties(1, null, null, null, null));
     worker.start();
     Thread.sleep(500); // Waiting in the claim by now.
 
-    var stopping = CompletableFuture.runAsync(worker::stop);
-    Thread.sleep(200); // Stopping by now; the claim still waits.
+    CompletableFuture.runAsync(worker::stop).get(5, SECONDS);
     long job = probe("a", true);
-    stopping.get(5, SECONDS);
 
-    // Leased by the claim, then given back: not counted, claimable at once.
+    // Never leased.
     assertThat(state(job)).isEqualTo("PENDING 0");
     assertThat(
             jdbc.sql("SELECT lease_version FROM jobs WHERE id = ?")
                 .param(job)
                 .query(Integer.class)
                 .single())
-        .isEqualTo(1);
+        .isEqualTo(0);
   }
 
   @Test

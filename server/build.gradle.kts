@@ -64,6 +64,7 @@ dependencies {
   testImplementation(libs.archunit.junit5)
   testImplementation(libs.wiremock.standalone)
   testImplementation(libs.grpc.inprocess)
+  testImplementation(libs.spring.boot.grpc.test)
   testImplementation(libs.awaitility)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
