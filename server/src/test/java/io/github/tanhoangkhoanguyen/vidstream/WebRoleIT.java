@@ -1,10 +1,16 @@
 package io.github.tanhoangkhoanguyen.vidstream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 
 import io.github.tanhoangkhoanguyen.vidstream.auth.DatasetAuthorities;
+import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetCreation;
+import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
+import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +23,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
@@ -32,6 +40,9 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 class WebRoleIT {
 
   @Autowired MockMvcTester mvc;
+
+  // Its Box and bucket calls are DatasetCreationIT's.
+  @MockitoBean DatasetCreation creation;
 
   @LocalServerPort int port;
 
@@ -166,7 +177,53 @@ class WebRoleIT {
     assertThat(mvc.get().uri("/").with(oauth2Login()))
         .hasStatusOk()
         .bodyText()
-        .contains("cannot read any dataset folder");
+        .contains("No datasets yet", "action=\"/datasets\"");
+  }
+
+  MockMvcTester.MockMvcRequestBuilder create(String name, String boxFolderId) {
+    return mvc.post()
+        .uri("/datasets")
+        .param("name", name)
+        .param("boxFolderId", boxFolderId)
+        .with(oauth2Login())
+        .with(csrf());
+  }
+
+  @Test
+  void aCreatorEntersTheirNewDatasetWithoutSigningInAgain() {
+    var created = create(" new-set ", "42").exchange();
+    assertThat(created).hasStatus(HttpStatus.FOUND).hasRedirectedUrl("/datasets/new-set");
+    // oauth2Login()'s defaults: the user and access token.
+    then(creation)
+        .should()
+        .create(DatasetSpec.withDefaults("new-set", "42"), "user", "access-token");
+
+    var session = (MockHttpSession) created.getMvcResult().getRequest().getSession(false);
+    assertThat(mvc.get().uri("/datasets/new-set").session(session)).hasStatusOk();
+  }
+
+  @Test
+  void aRefusedDatasetGoesBackHomeWithTheReason() {
+    assertThat(create("Bad Name", "42"))
+        .hasRedirectedUrl("/")
+        .flash()
+        .hasEntrySatisfying("notice", n -> assertThat((String) n).contains("DNS label"));
+    then(creation).shouldHaveNoInteractions();
+
+    willThrow(DatasetRefusedException.class).given(creation).create(any(), any(), any());
+    assertThat(create("taken", "42")).hasRedirectedUrl("/").flash().containsKey("notice");
+  }
+
+  @Test
+  void creatingNeedsCsrf() {
+    assertThat(
+            mvc.post()
+                .uri("/datasets")
+                .param("name", "new-set")
+                .param("boxFolderId", "42")
+                .with(oauth2Login()))
+        .hasStatus(HttpStatus.FORBIDDEN);
+    then(creation).shouldHaveNoInteractions();
   }
 
   @Test

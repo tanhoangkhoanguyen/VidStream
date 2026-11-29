@@ -22,6 +22,11 @@ public record DatasetSpec(
   private static final Pattern BOX_ID = Pattern.compile("[1-9][0-9]*");
   private static final Set<Integer> FPS = Set.of(24, 25, 30);
 
+  /** Default clip settings: 12 s clips, a last clip of at least 5 s, 30 fps, 50 clips a job. */
+  public static DatasetSpec withDefaults(String name, String boxFolderId) {
+    return new DatasetSpec(name, boxFolderId, 12, 5, 30, 50);
+  }
+
   public DatasetSpec {
     check(
         name != null && NAME.matcher(name).matches(),
