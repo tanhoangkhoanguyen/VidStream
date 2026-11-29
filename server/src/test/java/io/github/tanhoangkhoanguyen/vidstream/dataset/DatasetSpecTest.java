@@ -18,6 +18,8 @@ class DatasetSpecTest {
   @Test
   void acceptsValidSpec() {
     assertThatNoException().isThrownBy(() -> new DatasetSpec("music-2026", FOLDER, 12, 5, 30, 50));
+    assertThatNoException()
+        .isThrownBy(() -> new DatasetSpec("a".repeat(60), FOLDER, 12, 5, 30, 50));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -32,7 +34,8 @@ class DatasetSpecTest {
         bad("name", () -> new DatasetSpec("Music", FOLDER, 12, 5, 30, 50)),
         bad("name", () -> new DatasetSpec("-music", FOLDER, 12, 5, 30, 50)),
         bad("name", () -> new DatasetSpec("music_2026", FOLDER, 12, 5, 30, 50)),
-        bad("name", () -> new DatasetSpec("a".repeat(64), FOLDER, 12, 5, 30, 50)),
+        bad("name", () -> new DatasetSpec("a".repeat(61), FOLDER, 12, 5, 30, 50)),
+        bad("taken by VidStream", () -> new DatasetSpec("s3", FOLDER, 12, 5, 30, 50)),
         bad("box_folder_id", () -> new DatasetSpec("m", null, 12, 5, 30, 50)),
         bad("box_folder_id", () -> new DatasetSpec("m", "0", 12, 5, 30, 50)),
         bad("box_folder_id", () -> new DatasetSpec("m", "12a", 12, 5, 30, 50)),

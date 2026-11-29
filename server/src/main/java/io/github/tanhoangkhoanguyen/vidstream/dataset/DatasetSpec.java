@@ -14,8 +14,10 @@ public record DatasetSpec(
     int fps,
     int chunkClips) {
 
-  // A DNS label: Label Studio runs at <name>.<domain>.
-  private static final Pattern NAME = Pattern.compile("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?");
+  // A DNS label: Label Studio runs at <name>.<domain>. At most 60 characters.
+  private static final Pattern NAME = Pattern.compile("[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?");
+  // Hosts under the domain that are not a dataset's: clip uploads (Garage).
+  private static final Set<String> RESERVED = Set.of("s3");
   // Box IDs are numeric; folder 0 is the user's root, never a dataset.
   private static final Pattern BOX_ID = Pattern.compile("[1-9][0-9]*");
   private static final Set<Integer> FPS = Set.of(24, 25, 30);
@@ -24,7 +26,8 @@ public record DatasetSpec(
     check(
         name != null && NAME.matcher(name).matches(),
         name,
-        "name must be a DNS label (a-z, 0-9, -)");
+        "name must be a DNS label (a-z, 0-9, -) of at most 60 characters");
+    check(!RESERVED.contains(name), name, "name is taken by VidStream itself");
     check(
         boxFolderId != null && BOX_ID.matcher(boxFolderId).matches(),
         name,
