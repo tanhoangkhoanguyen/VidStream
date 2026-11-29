@@ -28,8 +28,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** The whole sign-in against WireMock as Box: OAuth2 code flow, user row, membership, gate. */
-@SpringBootTest(
-    properties = {"vidstream.role=web", "vidstream.datasets-file=classpath:datasets.yml"})
+@SpringBootTest(properties = "vidstream.role=web")
 @AutoConfigureMockMvc
 @Import(PostgresTestConfig.class)
 class SignInIT {

@@ -38,7 +38,6 @@ dependencies {
   implementation(libs.spring.boot.starter.security.oauth2.client)
   implementation(libs.spring.boot.starter.restclient)
   implementation(libs.spring.boot.starter.flyway)
-  implementation(libs.jackson.dataformat.yaml)
   implementation(libs.spring.boot.starter.grpc.server)
   implementation(libs.spring.boot.starter.grpc.client)
   implementation(libs.grpc.protobuf)

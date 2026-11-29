@@ -60,7 +60,6 @@ import tools.jackson.databind.json.JsonMapper;
     webEnvironment = WebEnvironment.RANDOM_PORT,
     properties = {
       "vidstream.role=web",
-      "vidstream.datasets-file=classpath:datasets.yml",
       "management.server.port=0",
       "vidstream.dispatch.claim-wait=PT2S",
       "vidstream.dispatch.workers.e2e=" + WorkerEndToEndIT.TOKEN_SHA256

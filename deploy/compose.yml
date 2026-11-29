@@ -79,7 +79,6 @@ services:
     environment:
       <<: *server-env
       VIDSTREAM_ROLE: web
-      VIDSTREAM_DATASETSFILE: file:/app/datasets.yml
       VIDSTREAM_DOMAIN: ${VIDSTREAM_DOMAIN:?}
       VIDSTREAM_LABELSTUDIO_KEY: ${VIDSTREAM_LABELSTUDIO_KEY:?}
       VIDSTREAM_S3_ENDPOINT: http://s3.internal:3900
@@ -87,8 +86,6 @@ services:
       VIDSTREAM_S3_PUBLICENDPOINT: https://s3.${VIDSTREAM_DOMAIN:?}
       VIDSTREAM_S3_ACCESSKEY: ${GARAGE_KEY_ID:?}
       VIDSTREAM_S3_SECRETKEY: ${GARAGE_SECRET_KEY:?}
-    volumes:
-      - ./datasets.yml:/app/datasets.yml:ro
     networks:
       default:
       hooks:

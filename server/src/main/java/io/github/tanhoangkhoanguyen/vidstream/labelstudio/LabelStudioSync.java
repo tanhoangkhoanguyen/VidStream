@@ -22,8 +22,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Sets up datasets' Label Studio and keeps each project ID, on one background thread: at startup
- * every active dataset (after {@code DatasetSync}), when a dataset is created, and every minute the
- * ones that failed (an instance still starting). Idle otherwise.
+ * every active dataset, when a dataset is created, and every minute the ones that failed (an
+ * instance still starting). Idle otherwise.
  */
 @Component
 @Profile("web")

@@ -4,7 +4,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * One dataset in {@code datasets.yml}. Same rules as the database, checked first for clear errors.
+ * A dataset's folder and clip settings, fixed once it exists. Same rules as the database, checked
+ * first for clear errors.
  */
 public record DatasetSpec(
     String name,
