@@ -11,6 +11,7 @@ import io.github.tanhoangkhoanguyen.vidstream.auth.DatasetAuthorities;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetCreation;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +37,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 class WebRoleIT {
 
   @Autowired MockMvcTester mvc;
+  @Autowired InstanceSecrets secrets;
 
   // Its Box and bucket calls are DatasetCreationIT's.
   @MockitoBean DatasetCreation creation;
@@ -131,7 +133,8 @@ class WebRoleIT {
             .authorities(DatasetAuthorities.of("a"));
     assertThat(gate("a.vidstream.test").with(member))
         .hasStatus(HttpStatus.OK)
-        .hasHeader("X-Vidstream-User", "member@example.edu");
+        .hasHeader("X-Vidstream-User", "member@example.edu")
+        .hasHeader("X-Vidstream-Gate", secrets.gateSecret("a"));
     assertThat(gate("A.Vidstream.Test").with(member)).hasStatus(HttpStatus.OK);
     assertThat(gate("b.vidstream.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(gate("a.other.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);

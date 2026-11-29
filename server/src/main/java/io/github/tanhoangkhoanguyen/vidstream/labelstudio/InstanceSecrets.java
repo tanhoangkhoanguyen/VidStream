@@ -2,6 +2,7 @@ package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import io.github.tanhoangkhoanguyen.vidstream.auth.GateSecrets;
 import java.security.GeneralSecurityException;
 import java.util.HexFormat;
 import javax.crypto.Mac;
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("web")
-public final class InstanceSecrets {
+public final class InstanceSecrets implements GateSecrets {
 
   private final SecretKeySpec key;
 
@@ -57,6 +58,12 @@ public final class InstanceSecrets {
   /** Sent by Label Studio with each webhook: it tells which instance it came from. */
   public String webhookSecret(String dataset) {
     return hmac("webhook", dataset);
+  }
+
+  /** Sent by the gate with its user (vidstream_auth.py): only the gate's user is trusted. */
+  @Override
+  public String gateSecret(String dataset) {
+    return hmac("gate", dataset);
   }
 
   /** Hex HMAC-SHA256 of {@code <purpose>:<dataset>}. */

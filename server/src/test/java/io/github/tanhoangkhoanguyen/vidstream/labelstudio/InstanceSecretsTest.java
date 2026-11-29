@@ -20,6 +20,8 @@ class InstanceSecretsTest {
         .isEqualTo("06dd8ab37cbb740bf0ad3ffeda8dc9b5811cb110fbf7d849fff5bc152f97ce35");
     assertThat(secrets.webhookSecret("music-2026"))
         .isEqualTo("bb8a525015a9310580f01ace79f489fa6bff0df36c2b6382b5bb0446acbbd1c8");
+    assertThat(secrets.gateSecret("music-2026"))
+        .isEqualTo("a51e704c01a68e381344c8215a377b499cf013874b06711163213739d559e8a4");
   }
 
   @Test
