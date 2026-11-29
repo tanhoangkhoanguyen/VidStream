@@ -30,6 +30,7 @@ class DatasetCreationIT {
   @Autowired JdbcClient jdbc;
   @Autowired PlatformTransactionManager txManager;
   final List<String> buckets = new ArrayList<>();
+  final List<Object> events = new ArrayList<>();
 
   @BeforeEach
   void signIn() {
@@ -45,7 +46,7 @@ class DatasetCreationIT {
 
   DatasetCreation creation(boolean canRead, Consumer<String> buckets) {
     return new DatasetCreation(
-        jdbc, new TransactionTemplate(txManager), (token, folder) -> canRead, buckets);
+        jdbc, new TransactionTemplate(txManager), (token, folder) -> canRead, buckets, events::add);
   }
 
   DatasetCreation creation() {
@@ -67,6 +68,7 @@ class DatasetCreationIT {
 
     assertThat(rows()).containsExactly("music-2026:11:u1");
     assertThat(buckets).containsExactly("clips-music-2026");
+    assertThat(events).containsExactly(new DatasetCreated("music-2026"));
   }
 
   @Test
@@ -76,12 +78,14 @@ class DatasetCreationIT {
 
     assertThat(rows()).isEmpty();
     assertThat(buckets).isEmpty();
+    assertThat(events).isEmpty();
   }
 
   @Test
   void aTakenNameOrFolderIsRefusedBeforeAnyBucket() {
     creation().create(SPEC, "u1", "token");
     buckets.clear();
+    events.clear();
 
     var sameName = new DatasetSpec("music-2026", "12", 12, 5, 30, 50);
     var sameFolder = new DatasetSpec("other", "11", 12, 5, 30, 50);
@@ -93,6 +97,7 @@ class DatasetCreationIT {
 
     assertThat(rows()).containsExactly("music-2026:11:u1");
     assertThat(buckets).isEmpty();
+    assertThat(events).isEmpty();
   }
 
   @Test

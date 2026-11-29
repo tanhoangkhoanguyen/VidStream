@@ -1,10 +1,15 @@
 package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+
+import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetCreated;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.OptionalLong;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,11 +18,12 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Sets up every active dataset's Label Studio once the web is up (after {@code DatasetSync}), and
- * keeps its project ID. In the background: an instance still starting is retried until it is set
- * up.
+ * Sets up datasets' Label Studio and keeps each project ID, on one background thread: at startup
+ * every active dataset (after {@code DatasetSync}), when a dataset is created, and every minute the
+ * ones that failed (an instance still starting). Idle otherwise.
  */
 @Component
 @Profile("web")
@@ -34,6 +40,7 @@ public class LabelStudioSync {
   private final JdbcClient jdbc;
   private final Setup setup;
   private final Duration retry;
+  private final BlockingQueue<String> created = new LinkedBlockingQueue<>();
 
   @Autowired
   LabelStudioSync(JdbcClient jdbc, LabelStudioSetup setup) {
@@ -48,25 +55,33 @@ public class LabelStudioSync {
 
   @EventListener(ApplicationReadyEvent.class)
   void start() {
-    Thread.ofVirtual().name("label-studio-sync").start(this::syncAll);
+    Thread.ofVirtual().name("label-studio-sync").start(this::run);
   }
 
-  /** Until every dataset is set up; each retry only the ones that failed. */
-  void syncAll() {
-    var pending =
+  /** After the commit: the sync, on its own connection, must see the dataset. */
+  @TransactionalEventListener
+  void onCreated(DatasetCreated event) {
+    created.add(event.name());
+  }
+
+  void run() {
+    List<String> pending =
         jdbc.sql("SELECT name FROM datasets WHERE active ORDER BY name").query(String.class).list();
-    while (!(pending = sync(pending)).isEmpty()) {
-      try {
-        Thread.sleep(retry);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        return;
+    try {
+      while (true) {
+        var failed = sync(pending);
+        var next = failed.isEmpty() ? created.take() : created.poll(retry.toMillis(), MILLISECONDS);
+        pending = new ArrayList<>(failed);
+        if (next != null) pending.add(next);
+        created.drainTo(pending);
       }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
   }
 
   /** The datasets that failed. */
-  private List<String> sync(List<String> datasets) {
+  List<String> sync(List<String> datasets) {
     var stored = new HashMap<String, Long>();
     jdbc.sql("SELECT name, ls_project_id FROM datasets WHERE ls_project_id IS NOT NULL")
         .query(rs -> {

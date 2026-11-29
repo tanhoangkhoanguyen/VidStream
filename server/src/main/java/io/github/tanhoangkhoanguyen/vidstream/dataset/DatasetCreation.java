@@ -4,6 +4,7 @@ import io.github.tanhoangkhoanguyen.vidstream.box.BoxClient;
 import io.github.tanhoangkhoanguyen.vidstream.storage.ClipStore;
 import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -25,18 +26,29 @@ public class DatasetCreation {
   private final TransactionTemplate tx;
   private final Folders folders;
   private final Consumer<String> buckets;
+  private final ApplicationEventPublisher events;
 
   @Autowired
-  DatasetCreation(JdbcClient jdbc, TransactionTemplate tx, BoxClient box, ClipStore store) {
-    this(jdbc, tx, box::canAccess, store::ensureBucket);
+  DatasetCreation(
+      JdbcClient jdbc,
+      TransactionTemplate tx,
+      BoxClient box,
+      ClipStore store,
+      ApplicationEventPublisher events) {
+    this(jdbc, tx, box::canAccess, store::ensureBucket, events);
   }
 
   DatasetCreation(
-      JdbcClient jdbc, TransactionTemplate tx, Folders folders, Consumer<String> buckets) {
+      JdbcClient jdbc,
+      TransactionTemplate tx,
+      Folders folders,
+      Consumer<String> buckets,
+      ApplicationEventPublisher events) {
     this.jdbc = jdbc;
     this.tx = tx;
     this.folders = folders;
     this.buckets = buckets;
+    this.events = events;
   }
 
   /**
@@ -75,6 +87,7 @@ public class DatasetCreation {
       if (members != 1) throw new IllegalStateException("creator not stored: not signed in");
       // Before the row commits: no dataset is clipped without its bucket.
       buckets.accept(ClipStore.bucket(spec.name()));
+      events.publishEvent(new DatasetCreated(spec.name()));
     });
   }
 }
