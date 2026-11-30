@@ -10,4 +10,3 @@ SQL
 }
 
 create vidstream "$VIDSTREAM_DB_PASSWORD"
-create ls_dev "$LS_DEV_DB_PASSWORD"

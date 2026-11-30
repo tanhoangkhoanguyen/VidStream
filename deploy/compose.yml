@@ -46,7 +46,7 @@ services:
       LS_DEV_DB_PASSWORD: ${LS_DEV_DB_PASSWORD:?}
     volumes:
       - postgres:/var/lib/postgresql/data
-      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./base/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]
       start_period: 30s

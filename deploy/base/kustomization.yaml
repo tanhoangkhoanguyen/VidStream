@@ -1,0 +1,11 @@
+# VidStream on k3s: the base. An overlay (../overlays/) adds the domain, certificates and the
+# vidstream-secrets Secret from its .env.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vidstream
+resources:
+  - namespace.yaml
+  - postgres/postgres.yaml
+configMapGenerator:
+  - name: postgres-init
+    files: [postgres/init.sh]
