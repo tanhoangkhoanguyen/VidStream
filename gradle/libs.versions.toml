@@ -37,6 +37,7 @@ spring-boot-starter-security-test = { module = "org.springframework.boot:spring-
 spring-boot-starter-jdbc-test = { module = "org.springframework.boot:spring-boot-starter-jdbc-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-k3s = { module = "org.testcontainers:testcontainers-k3s" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version = "3.13.2" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version = "1.5.1" }

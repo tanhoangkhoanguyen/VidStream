@@ -1,0 +1,12 @@
+# The dataset operator (#170): Kubernetes calls only; actuator on the management port.
+server:
+  port: -1
+spring:
+  grpc:
+    server:
+      enabled: false
+  autoconfigure:
+    # Not VidStream's database: the operator makes each instance's own.
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration

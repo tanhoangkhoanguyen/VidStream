@@ -66,6 +66,7 @@ dependencies {
   testImplementation(libs.spring.boot.starter.security.test)
   testImplementation(libs.spring.boot.testcontainers)
   testImplementation(libs.testcontainers.postgresql)
+  testImplementation(libs.testcontainers.k3s)
   testImplementation(libs.archunit.junit5)
   testImplementation(libs.wiremock.standalone)
   testImplementation(libs.grpc.inprocess)

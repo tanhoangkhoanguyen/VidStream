@@ -35,8 +35,8 @@ class SecurityConfig {
   }
 
   @Bean
-  @Profile("worker")
-  SecurityFilterChain workerFilterChain(HttpSecurity http) throws Exception {
+  @Profile({"worker", "operator"})
+  SecurityFilterChain actuatorOnlyFilterChain(HttpSecurity http) throws Exception {
     return http.authorizeHttpRequests(a ->
             a.requestMatchers(EndpointRequest.toAnyEndpoint()).permitAll().anyRequest().denyAll())
         .build();

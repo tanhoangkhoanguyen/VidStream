@@ -14,6 +14,7 @@ public record VidStreamProperties(Role role, String tokenKey, String domain) {
 
   public enum Role {
     WEB,
-    WORKER
+    WORKER,
+    OPERATOR
   }
 }
