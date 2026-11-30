@@ -24,10 +24,6 @@ class InstanceSecret extends CRUDKubernetesDependentResource<Secret, Dataset> {
     this.secrets = secrets;
   }
 
-  static String name(String dataset) {
-    return "ls-" + dataset;
-  }
-
   @Override
   protected Secret desired(Dataset dataset, Context<Dataset> context) {
     var name = dataset.getMetadata().getName();
@@ -39,7 +35,7 @@ class InstanceSecret extends CRUDKubernetesDependentResource<Secret, Dataset> {
             "VIDSTREAM_GATE_SECRET", secrets.gateSecret(name));
     return new SecretBuilder()
         .withNewMetadata()
-        .withName(name(name))
+        .withName(Dataset.instanceName(name))
         .withNamespace(dataset.getMetadata().getNamespace())
         .endMetadata()
         .withData(

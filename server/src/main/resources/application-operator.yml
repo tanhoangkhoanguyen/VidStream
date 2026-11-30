@@ -5,8 +5,10 @@ spring:
   grpc:
     server:
       enabled: false
+  # Postgres as its superuser, to make each instance's database: not VidStream's, no migrations.
+  datasource:
+    hikari:
+      maximum-pool-size: 2
   autoconfigure:
-    # Not VidStream's database: the operator makes each instance's own.
     exclude:
-      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
       - org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration

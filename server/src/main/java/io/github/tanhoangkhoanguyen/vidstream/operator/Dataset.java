@@ -18,4 +18,9 @@ public class Dataset extends CustomResource<Void, Dataset.Status> implements Nam
    * @param ready Label Studio answers and its certificate is issued
    */
   public record Status(boolean ready) {}
+
+  /** The name of its instance's resources: Secret, database and role, Deployment, … */
+  static String instanceName(String dataset) {
+    return "ls-" + dataset;
+  }
 }

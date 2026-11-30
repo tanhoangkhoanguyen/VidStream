@@ -11,8 +11,11 @@ import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import java.io.FileInputStream;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
@@ -27,16 +30,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.testcontainers.k3s.K3sContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/** The operator role on a real k3s (as on A1). */
+/** The operator role on a real k3s (as on A1), with Postgres as its superuser. */
 @SpringBootTest(
     properties = {
       "vidstream.role=operator",
       "vidstream.label-studio.key=" + OperatorIT.KEY,
       "management.server.port=0"
     })
-@Import(OperatorIT.K3s.class)
+@Import({OperatorIT.K3s.class, PostgresTestConfig.class})
 class OperatorIT {
 
   static final K3sContainer K3S =
@@ -88,9 +92,10 @@ class OperatorIT {
   static final String KEY = "test-label-studio-key-0123456789abcdef";
 
   @Autowired KubernetesClient k8s;
+  @Autowired PostgreSQLContainer postgres;
 
   @Test
-  void aNewDatasetGetsItsSecretAndIsNotReadyYet() {
+  void aNewDatasetGetsItsDatabaseAndSecretAndIsNotReadyYet() throws SQLException {
     var dataset = new Dataset();
     dataset.setMetadata(new ObjectMetaBuilder().withName("music-2026").build());
     k8s.resource(dataset).create();
@@ -123,6 +128,20 @@ class OperatorIT {
         .atMost(Duration.ofMinutes(1))
         .until(() ->
             decoded(secret.get()).get("SECRET_KEY").equals(secrets.djangoSecretKey("music-2026")));
+
+    // Made once, signed in to with the Secret's password after a rerun.
+    var url =
+        "jdbc:postgresql://%s:%d/ls-music-2026"
+            .formatted(postgres.getHost(), postgres.getMappedPort(5432));
+    try (var db =
+            DriverManager.getConnection(url, "ls-music-2026", secrets.dbPassword("music-2026"));
+        var rs =
+            db.createStatement()
+                .executeQuery(
+                    "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database()")) {
+      assertThat(rs.next()).isTrue();
+      assertThat(rs.getString(1)).isEqualTo("ls-music-2026");
+    }
   }
 
   static Map<String, String> decoded(Secret secret) {

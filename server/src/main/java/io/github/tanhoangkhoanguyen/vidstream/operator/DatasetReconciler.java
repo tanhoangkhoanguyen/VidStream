@@ -13,17 +13,19 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * Brings up a dataset's Label Studio. Its resources are standalone dependents, so they can take
- * Spring beans; each is watched, and put back if changed.
+ * Brings up a dataset's Label Studio. Its Kubernetes resources are standalone dependents, so they
+ * can take Spring beans; each is watched, and put back if changed.
  */
 @Component
 @Profile("operator")
 @ControllerConfiguration
 class DatasetReconciler implements Reconciler<Dataset> {
 
+  private final InstanceDatabase database;
   private final InstanceSecret secret;
 
-  DatasetReconciler(InstanceSecrets secrets) {
+  DatasetReconciler(InstanceDatabase database, InstanceSecrets secrets) {
+    this.database = database;
     this.secret = new InstanceSecret(secrets);
   }
 
@@ -34,6 +36,7 @@ class DatasetReconciler implements Reconciler<Dataset> {
 
   @Override
   public UpdateControl<Dataset> reconcile(Dataset dataset, Context<Dataset> context) {
+    database.ensure(dataset.getMetadata().getName());
     secret.reconcile(dataset, context);
     dataset.setStatus(new Dataset.Status(false));
     return UpdateControl.patchStatus(dataset);
