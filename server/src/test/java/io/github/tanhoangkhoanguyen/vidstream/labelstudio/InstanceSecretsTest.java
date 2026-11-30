@@ -22,6 +22,10 @@ class InstanceSecretsTest {
         .isEqualTo("bb8a525015a9310580f01ace79f489fa6bff0df36c2b6382b5bb0446acbbd1c8");
     assertThat(secrets.gateSecret("music-2026"))
         .isEqualTo("a51e704c01a68e381344c8215a377b499cf013874b06711163213739d559e8a4");
+    assertThat(secrets.dbPassword("music-2026"))
+        .isEqualTo("0c6ac2bfd427f1959013212e7e684b6031c20f525019235aacf9504258bdf486");
+    assertThat(secrets.djangoSecretKey("music-2026"))
+        .isEqualTo("5dfe2d1ea490e3342d85f0efa9e721ceef91a2eefe7fcf259e9ffafee70dc77f");
   }
 
   @Test

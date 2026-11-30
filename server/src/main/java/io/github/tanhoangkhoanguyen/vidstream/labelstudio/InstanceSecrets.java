@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The secrets of each dataset's Label Studio, derived from one key: nothing to configure per
- * dataset. The deploy derives the same ones for the containers:
+ * dataset. The web node uses them; the operator gives them to the instance. By hand:
  *
  * <pre>
  * printf %s "token:$dataset" | openssl dgst -sha256 -hmac "$VIDSTREAM_LABELSTUDIO_KEY"
@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * A new key means new secrets everywhere: Label Studio, Garage and Postgres.
  */
 @Component
-@Profile("web")
+@Profile({"web", "operator"})
 public final class InstanceSecrets implements GateSecrets {
 
   private final SecretKeySpec key;
@@ -58,6 +58,16 @@ public final class InstanceSecrets implements GateSecrets {
   /** Sent by Label Studio with each webhook: it tells which instance it came from. */
   public String webhookSecret(String dataset) {
     return hmac("webhook", dataset);
+  }
+
+  /** The instance's Postgres role. */
+  public String dbPassword(String dataset) {
+    return hmac("db", dataset);
+  }
+
+  /** Django's {@code SECRET_KEY}: it signs the instance's sessions. */
+  public String djangoSecretKey(String dataset) {
+    return hmac("django", dataset);
   }
 
   /** Sent by the gate with its user (vidstream_auth.py): only the gate's user is trusted. */
