@@ -24,7 +24,7 @@ The server keeps one PAT per instance (encrypted), refreshes the access token wh
 
 | Topic | Result |
 |---|---|
-| Network | Reaches the server only on the `hooks` network (`192.168.250.0/29`), carved out of the SSRF list: [deploy/label-studio/ssrf.env](../../../deploy/label-studio/ssrf.env). A private IP (`172.17.0.1`) → 403 "reserved network address". |
+| Network | Reaches the server only on the `hooks` network (`192.168.250.0/29`), carved out of the SSRF list: `ssrf.env` (on k3s: [deploy/base/label-studio/ssrf.env](../../../deploy/base/label-studio/ssrf.env)). A private IP (`172.17.0.1`) → 403 "reserved network address". |
 | Host name | Dotless hosts (`http://echo:8000`) → 400 "Enter a valid URL". Use an alias such as `hooks.internal`. |
 | Delivery | Synchronous in the annotator's request (no Redis), `WEBHOOK_TIMEOUT=1.0` s. **No retry**: receiver returns 500 twice → 2 deliveries, none later. |
 | Receiver down | The annotator's submit still succeeds (201) but takes ~5.6 s. |

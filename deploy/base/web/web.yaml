@@ -31,9 +31,6 @@ spec:
               valueFrom: {secretKeyRef: {name: vidstream-secrets, key: BOX_CLIENT_SECRET}}
             - name: VIDSTREAM_LABELSTUDIO_KEY
               valueFrom: {secretKeyRef: {name: vidstream-secrets, key: VIDSTREAM_LABELSTUDIO_KEY}}
-            # Label Studio's targets need a dot and a fixed address (label-studio/ssrf.env).
-            - {name: VIDSTREAM_LABELSTUDIO_S3ENDPOINT, value: "http://garage.vidstream.svc.cluster.local:3900"}
-            - {name: VIDSTREAM_LABELSTUDIO_HOOKS, value: "http://web.vidstream.svc.cluster.local:8080"}
             - {name: VIDSTREAM_S3_ENDPOINT, value: "http://garage:3900"}
             # Where workers upload: Traefik passes only presigned PUTs to Garage.
             - name: S3_HOST

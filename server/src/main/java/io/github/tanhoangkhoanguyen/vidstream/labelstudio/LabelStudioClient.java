@@ -32,7 +32,7 @@ public class LabelStudioClient {
   /**
    * A dataset's bucket, read with its own read-only key (docs/spikes/clip-storage.md).
    *
-   * @param endpoint as Label Studio reaches it, e.g. {@code http://s3.internal:3900}
+   * @param endpoint as Label Studio reaches it ({@link LabelStudioProperties#s3Endpoint})
    */
   public record S3Source(
       String title, String bucket, URI endpoint, String region, String keyId, String secret) {}

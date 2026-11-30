@@ -1,5 +1,5 @@
 server:
-  # Behind Caddy: redirect URIs use the public scheme and host from X-Forwarded-*.
+  # Behind Traefik: redirect URIs use the public scheme and host from X-Forwarded-*.
   forward-headers-strategy: native
   servlet:
     session:

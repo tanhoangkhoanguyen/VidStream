@@ -12,6 +12,6 @@ What VidStream does when a dependency fails. **Fail-closed**: stop rather than r
 | Crash during task import | Retry | Reconcile with Label Studio before importing; no duplicate tasks | Nothing | #118 |
 | Free disk below the threshold | Fail-closed | Workers claim only cleanup and merge jobs | Clipping pauses | #111 |
 | Webhook lost (Label Studio sends once, 1 s timeout, no retry) | Eventual | Inbox plus periodic reconciliation from the Label Studio API | Report lags until the next reconcile run | #122, #127 |
-| Label Studio down | Fail-closed, per dataset | Caddy returns 502 for that host | Annotators of that dataset get an error page; other datasets work | #114 |
-| VidStream web down | Fail-closed | The gate cannot answer, so Caddy lets no request into any Label Studio | Nobody can sign in or label | #99 |
+| Label Studio down | Fail-closed, per dataset | Traefik returns 502 for that host | Annotators of that dataset get an error page; other datasets work | #114 |
+| VidStream web down | Fail-closed | The gate cannot answer, so Traefik lets no request into any Label Studio | Nobody can sign in or label | #99 |
 | Postgres down | Fail-closed | Health DOWN; requests and job claims fail; leases expire and the work is redone after recovery | Errors until Postgres is back | #103 |

@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The patched image as VidStream uses it: sign-in by the gate (docs/spikes/label-studio/sso.md), as
- * Caddy calls it, and the server's calls.
+ * the proxy calls it, and the server's calls.
  */
 class LabelStudioSsoIT {
 
