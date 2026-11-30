@@ -59,7 +59,7 @@ services:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
     volumes:
-      - ./garage/garage.toml:/etc/garage.toml:ro
+      - ./base/garage/garage.toml:/etc/garage.toml:ro
       - garage-meta:/var/lib/garage/meta
       - garage-data:/var/lib/garage/data
     networks:

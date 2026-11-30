@@ -6,6 +6,9 @@ namespace: vidstream
 resources:
   - namespace.yaml
   - postgres/postgres.yaml
+  - garage/garage.yaml
 configMapGenerator:
   - name: postgres-init
     files: [postgres/init.sh]
+  - name: garage-config
+    files: [garage/garage.toml]
