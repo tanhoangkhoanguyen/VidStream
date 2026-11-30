@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Brings VidStream up on a local k3d cluster, or updates it: rerun after a code change.
+# Needs docker, k3d, kubectl, mkcert (its CA: mkcert -install), openssl and a JDK (keytool).
+set -euo pipefail
+cd "$(dirname "$0")"
+root=../../..
+cluster=vidstream
+domain=vidstream.localhost
+kc() { kubectl --context "k3d-$cluster" "$@"; }
+hmac() { printf %s "$1" | openssl dgst -sha256 -hmac "$VIDSTREAM_LABELSTUDIO_KEY" | awk '{print $NF}'; }
+
+# Secrets, once: all but Box's, which you fill in (README.md).
+if [[ ! -f .env ]]; then
+  hex() { openssl rand -hex "$1"; }
+  cat > .env <<EOF
+BOX_CLIENT_ID=
+BOX_CLIENT_SECRET=
+VIDSTREAM_TOKEN_KEY=$(openssl rand -base64 32)
+VIDSTREAM_LABELSTUDIO_KEY=$(hex 32)
+POSTGRES_PASSWORD=$(hex 16)
+VIDSTREAM_DB_PASSWORD=$(hex 16)
+GARAGE_RPC_SECRET=$(hex 32)
+GARAGE_ADMIN_TOKEN=$(hex 32)
+GARAGE_KEY_ID=GK$(hex 12)
+GARAGE_SECRET_KEY=$(hex 32)
+EOF
+  echo "Wrote .env: set BOX_CLIENT_ID and BOX_CLIENT_SECRET, then rerun." >&2
+  exit 1
+fi
+set -a; . ./.env; set +a
+[[ -n $BOX_CLIENT_ID && -n $BOX_CLIENT_SECRET ]] || { echo "Set Box's client in .env." >&2; exit 1; }
+
+# Derived from the key, as InstanceSecrets derives them.
+worker_token=$(hmac worker:k3d)
+cat > derived.env <<EOF
+WORKER_TOKEN=$worker_token
+WORKER_TOKEN_SHA256=$(printf %s "$worker_token" | openssl dgst -sha256 | awk '{print $NF}')
+EOF
+
+# The worker trusts the JDK's CAs (Box) and mkcert's (this cluster's hosts). Made once: each make
+# differs, and a new one restarts the worker. Delete it for a new CA.
+ca=$(mkcert -CAROOT)
+[[ -f $ca/rootCA.pem ]] || { echo "No mkcert CA: run mkcert -install." >&2; exit 1; }
+if [[ ! -f truststore.p12 ]]; then
+  jdk=$(dirname "$(dirname "$(command -v keytool)")")
+  keytool -importkeystore -noprompt -srckeystore "$jdk/lib/security/cacerts" -srcstorepass changeit \
+    -destkeystore truststore.p12 -deststoretype PKCS12 -deststorepass changeit 2>/dev/null
+  keytool -importcert -noprompt -alias mkcert -file "$ca/rootCA.pem" \
+    -keystore truststore.p12 -storepass changeit >/dev/null
+fi
+
+if ! k3d cluster get "$cluster" >/dev/null 2>&1; then
+  k3d cluster create "$cluster" --image rancher/k3s:v1.37.2-k3s1 \
+    -p 80:80@loadbalancer -p 443:443@loadbalancer --wait
+fi
+
+kc apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml >/dev/null
+kc -n cert-manager rollout status deploy/cert-manager-webhook --timeout=180s
+kc -n cert-manager create secret tls vidstream-ca --cert "$ca/rootCA.pem" --key "$ca/rootCA-key.pem" \
+  --dry-run=client -o yaml | kc apply -f -
+
+# Pods resolve the hosts to Traefik, as browsers here do to 127.0.0.1. k3s installs Traefik after
+# the cluster is up.
+until kc -n kube-system get svc traefik >/dev/null 2>&1; do sleep 2; done
+traefik=$(kc -n kube-system get svc traefik -o jsonpath='{.spec.clusterIP}')
+kc -n kube-system create configmap coredns-custom --dry-run=client -o yaml \
+  --from-literal=vidstream.server="$domain:53 {
+  hosts {
+    $traefik $domain s3.$domain
+  }
+}" | kc apply -f -
+kc -n kube-system rollout restart deploy/coredns
+
+(cd "$root" && ./gradlew -q :server:bootJar)
+docker build -q -t vidstream:dev "$root/server"
+k3d image import -c "$cluster" vidstream:dev
+
+kc apply -k .
+# Same tag, new image: restart to take it.
+kc -n vidstream rollout restart deploy/web deploy/worker
+kc -n vidstream rollout status deploy/web --timeout=300s
+echo "Up: https://$domain"

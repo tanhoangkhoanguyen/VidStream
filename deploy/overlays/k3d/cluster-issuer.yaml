@@ -1,0 +1,8 @@
+# mkcert's CA, which up.sh puts in cert-manager's namespace: this machine's browsers trust it.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: vidstream
+spec:
+  ca:
+    secretName: vidstream-ca

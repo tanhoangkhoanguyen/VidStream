@@ -1,0 +1,38 @@
+# A worker as an operator's machine runs one: jobs over gRPC and clip uploads to the s3 host, both
+# through Traefik with TLS. It trusts mkcert's CA besides the JDK's (truststore.p12).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  selector:
+    matchLabels: {app: worker}
+  template:
+    metadata:
+      labels: {app: worker}
+    spec:
+      # SIGTERM releases running jobs within 20 s.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: worker
+          image: vidstream
+          env:
+            - {name: VIDSTREAM_ROLE, value: worker}
+            - name: JAVA_TOOL_OPTIONS
+              value: >-
+                -XX:MaxRAMPercentage=75 -Djavax.net.ssl.trustStore=/truststore/truststore.p12
+                -Djavax.net.ssl.trustStorePassword=changeit
+            - {name: VIDSTREAM_WORKER_SERVER, value: "https://vidstream.localhost"}
+            - name: VIDSTREAM_WORKER_TOKEN
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: WORKER_TOKEN}}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: truststore, mountPath: /truststore, readOnly: true}
+            - {name: work, mountPath: /tmp}
+      volumes:
+        - name: truststore
+          secret: {secretName: worker-truststore}
+        - name: work
+          emptyDir: {}
