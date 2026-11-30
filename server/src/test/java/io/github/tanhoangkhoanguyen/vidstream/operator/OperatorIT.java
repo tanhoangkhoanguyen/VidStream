@@ -1,13 +1,21 @@
 package io.github.tanhoangkhoanguyen.vidstream.operator;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.stream.Collectors.toMap;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.awaitility.Awaitility.await;
 
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
+import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import java.io.FileInputStream;
 import java.time.Duration;
+import java.util.Base64;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -25,7 +33,7 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest(
     properties = {
       "vidstream.role=operator",
-      "vidstream.label-studio.key=test-label-studio-key-0123456789abcdef",
+      "vidstream.label-studio.key=" + OperatorIT.KEY,
       "management.server.port=0"
     })
 @Import(OperatorIT.K3s.class)
@@ -77,19 +85,51 @@ class OperatorIT {
     K3S.stop();
   }
 
+  static final String KEY = "test-label-studio-key-0123456789abcdef";
+
   @Autowired KubernetesClient k8s;
 
   @Test
-  void aNewDatasetIsNotReadyYet() {
+  void aNewDatasetGetsItsSecretAndIsNotReadyYet() {
     var dataset = new Dataset();
     dataset.setMetadata(new ObjectMetaBuilder().withName("music-2026").build());
     k8s.resource(dataset).create();
 
+    var secret = k8s.secrets().withName("ls-music-2026");
+    await().atMost(Duration.ofMinutes(1)).until(() -> secret.get() != null);
+    var secrets = new InstanceSecrets(KEY);
+    assertThat(decoded(secret.get()))
+        .containsOnly(
+            entry("POSTGRE_PASSWORD", secrets.dbPassword("music-2026")),
+            entry("SECRET_KEY", secrets.djangoSecretKey("music-2026")),
+            entry("LABEL_STUDIO_USER_TOKEN", secrets.apiToken("music-2026")),
+            entry("VIDSTREAM_GATE_SECRET", secrets.gateSecret("music-2026")));
+    assertThat(secret.get().getMetadata().getOwnerReferences())
+        .singleElement()
+        .satisfies(o -> assertThat(o.getKind()).isEqualTo("Dataset"));
     await()
         .atMost(Duration.ofMinutes(1))
         .until(() -> {
           var status = k8s.resources(Dataset.class).withName("music-2026").get().getStatus();
           return status != null && !status.ready();
         });
+
+    // Changed by hand: put back.
+    secret.edit(s -> {
+      s.getData().put("SECRET_KEY", "Z3Vlc3M=");
+      return s;
+    });
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() ->
+            decoded(secret.get()).get("SECRET_KEY").equals(secrets.djangoSecretKey("music-2026")));
+  }
+
+  static Map<String, String> decoded(Secret secret) {
+    return secret.getData().entrySet().stream()
+        .collect(
+            toMap(
+                Map.Entry::getKey,
+                e -> new String(Base64.getDecoder().decode(e.getValue()), UTF_8)));
   }
 }
