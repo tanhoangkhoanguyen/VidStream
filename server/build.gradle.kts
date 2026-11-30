@@ -30,8 +30,9 @@ springBoot { buildInfo { excludes = setOf("time") } }
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 
 dependencies {
-  // Gradle platform instead of the dependency-management plugin: same BOM, less build logic.
-  implementation(platform(libs.spring.boot.bom))
+  // Boot's versions win, as with its dependency-management plugin: fabric8 would lift Jackson
+  // past the version Boot is tested with.
+  implementation(enforcedPlatform(libs.spring.boot.bom))
   implementation(libs.spring.boot.starter.webmvc)
   implementation(libs.spring.boot.starter.actuator)
   implementation(libs.spring.boot.starter.thymeleaf)
@@ -50,6 +51,11 @@ dependencies {
     exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
   }
   implementation(libs.aws.url.connection.client)
+  // On the JDK's HTTP client, as above: not vert.x.
+  implementation(libs.josdk) {
+    exclude(group = "io.fabric8", module = "kubernetes-httpclient-vertx-5")
+  }
+  implementation(libs.fabric8.httpclient.jdk)
   runtimeOnly(libs.micrometer.registry.prometheus)
   runtimeOnly(libs.flyway.database.postgresql)
   // Compile scope: the job listener uses PGConnection.getNotifications.
@@ -65,6 +71,7 @@ dependencies {
   testImplementation(libs.grpc.inprocess)
   testImplementation(libs.spring.boot.grpc.test)
   testImplementation(libs.awaitility)
+  testImplementation(libs.fabric8.crd.generator)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 

@@ -6,6 +6,7 @@ kind: Kustomization
 namespace: vidstream
 resources:
   - namespace.yaml
+  - operator/datasets.yaml
   - postgres/postgres.yaml
   - garage/garage.yaml
   - web/web.yaml

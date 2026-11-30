@@ -4,6 +4,9 @@ spring-boot = "4.1.2"
 protoc = "4.36.2"
 google-java-format = "2.0.0"
 aws-sdk = "2.57.9"
+# The dataset operator (docs/spikes/k3s.md); JOSDK 5.7 is built on fabric8 8.0.
+josdk = "5.7.0"
+fabric8 = "8.0.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -26,6 +29,9 @@ postgresql = { module = "org.postgresql:postgresql" }
 aws-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }
 aws-s3 = { module = "software.amazon.awssdk:s3" }
 aws-url-connection-client = { module = "software.amazon.awssdk:url-connection-client" }
+josdk = { module = "io.javaoperatorsdk:operator-framework", version.ref = "josdk" }
+fabric8-httpclient-jdk = { module = "io.fabric8:kubernetes-httpclient-jdk", version.ref = "fabric8" }
+fabric8-crd-generator = { module = "io.fabric8:crd-generator-api-v2", version.ref = "fabric8" }
 spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
 spring-boot-starter-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
 spring-boot-starter-jdbc-test = { module = "org.springframework.boot:spring-boot-starter-jdbc-test" }
