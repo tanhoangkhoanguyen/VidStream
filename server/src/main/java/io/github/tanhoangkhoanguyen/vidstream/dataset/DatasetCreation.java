@@ -2,6 +2,7 @@ package io.github.tanhoangkhoanguyen.vidstream.dataset;
 
 import io.github.tanhoangkhoanguyen.vidstream.box.BoxClient;
 import io.github.tanhoangkhoanguyen.vidstream.storage.ClipStore;
+import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,9 +34,9 @@ public class DatasetCreation {
       JdbcClient jdbc,
       TransactionTemplate tx,
       BoxClient box,
-      ClipStore store,
+      GarageAdmin garage,
       ApplicationEventPublisher events) {
-    this(jdbc, tx, box::canAccess, store::ensureBucket, events);
+    this(jdbc, tx, box::canAccess, garage::ensureBucket, events);
   }
 
   DatasetCreation(

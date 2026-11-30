@@ -90,6 +90,8 @@ class WorkerEndToEndIT {
     registry.add("vidstream.s3.endpoint", () -> s3.endpoint().toString());
     registry.add("vidstream.s3.access-key", s3::accessKey);
     registry.add("vidstream.s3.secret-key", s3::secretKey);
+    registry.add("vidstream.s3.admin-endpoint", () -> s3.adminEndpoint().toString());
+    registry.add("vidstream.s3.admin-token", s3::adminToken);
   }
 
   @BeforeAll

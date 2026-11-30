@@ -22,7 +22,6 @@ import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
-import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.CommonPrefix;
 import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -106,15 +105,6 @@ public class ClipStore implements AutoCloseable {
   /** One bucket per dataset: Garage grants keys per bucket, not per prefix. */
   public static String bucket(String dataset) {
     return "clips-" + dataset;
-  }
-
-  /** Creates the bucket unless it exists; this key then reads and writes it. */
-  public void ensureBucket(String bucket) {
-    try {
-      s3.createBucket(b -> b.bucket(bucket));
-    } catch (BucketAlreadyOwnedByYouException e) {
-      // Created at an earlier start.
-    }
   }
 
   /** The bucket's top-level prefixes, e.g. {@code 7/}: read page by page as iterated. */

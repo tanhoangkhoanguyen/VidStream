@@ -12,6 +12,7 @@ import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetCreation;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
+import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +42,8 @@ class WebRoleIT {
 
   // Its Box and bucket calls are DatasetCreationIT's.
   @MockitoBean DatasetCreation creation;
+  // No Garage here: GarageAdminIT sets one up.
+  @MockitoBean GarageAdmin garage;
 
   @LocalServerPort int port;
 

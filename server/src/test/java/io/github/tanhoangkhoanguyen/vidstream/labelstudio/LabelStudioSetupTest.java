@@ -51,7 +51,7 @@ class LabelStudioSetupTest {
           new LabelStudios(RestClient.builder(), props, secrets),
           props,
           secrets,
-          new S3Properties(null, null, "garage", null, null, null));
+          new S3Properties(null, null, "garage", null, null, null, null, null));
 
   void stubLists(String projects, String storages, String webhooks) {
     ls.stubFor(

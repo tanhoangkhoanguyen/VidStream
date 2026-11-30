@@ -13,6 +13,9 @@ import org.springframework.util.unit.DataSize;
  *     endpoint}
  * @param capacity clip bytes all datasets may store together; clipping stops there. Default: half
  *     of Oracle Always Free's 200 GB of block storage.
+ * @param adminEndpoint Garage's admin API, e.g. {@code http://s3.internal:3903} ({@link
+ *     GarageAdmin})
+ * @param adminToken Garage's {@code GARAGE_ADMIN_TOKEN}
  */
 @ConfigurationProperties("vidstream.s3")
 public record S3Properties(
@@ -21,7 +24,9 @@ public record S3Properties(
     @DefaultValue("garage") String region,
     String accessKey,
     String secretKey,
-    @DefaultValue("100GB") DataSize capacity) {
+    @DefaultValue("100GB") DataSize capacity,
+    URI adminEndpoint,
+    String adminToken) {
 
   public S3Properties {
     if (publicEndpoint == null) publicEndpoint = endpoint;

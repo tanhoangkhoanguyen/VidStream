@@ -10,6 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
+import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.net.URI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -57,6 +59,8 @@ class SignInIT {
   }
 
   @Autowired MockMvcTester mvc;
+  // No Garage here: GarageAdminIT sets one up.
+  @MockitoBean GarageAdmin garage;
   @Autowired JdbcClient jdbc;
 
   @BeforeEach
