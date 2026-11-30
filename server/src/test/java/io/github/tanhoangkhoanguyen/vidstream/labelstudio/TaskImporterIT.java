@@ -46,7 +46,7 @@ class TaskImporterIT {
 
   @BeforeEach
   void setUp() {
-    var props = new LabelStudioProperties(null, ls.baseUrl(), URI.create("http://s3"), null);
+    var props = new LabelStudioProperties(null, ls.baseUrl(), URI.create("http://s3"), null, null);
     var secrets = new InstanceSecrets("test-master-key-0123456789abcdef");
     importer =
         new TaskImporter(

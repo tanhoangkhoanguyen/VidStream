@@ -1,0 +1,10 @@
+# A dataset's Label Studio, for the web node and Traefik.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${name}
+  labels: {app: label-studio, dataset: ${dataset}}
+spec:
+  selector: {app: label-studio, dataset: ${dataset}}
+  ports:
+    - {name: http, port: 8000}

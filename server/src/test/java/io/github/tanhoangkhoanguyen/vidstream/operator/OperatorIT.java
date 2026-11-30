@@ -38,6 +38,8 @@ import org.testcontainers.utility.DockerImageName;
     properties = {
       "vidstream.role=operator",
       "vidstream.label-studio.key=" + OperatorIT.KEY,
+      "vidstream.label-studio.image=vidstream-label-studio:it",
+      "vidstream.domain=vidstream.test",
       "management.server.port=0"
     })
 @Import({OperatorIT.K3s.class, PostgresTestConfig.class})
@@ -95,7 +97,7 @@ class OperatorIT {
   @Autowired PostgreSQLContainer postgres;
 
   @Test
-  void aNewDatasetGetsItsDatabaseAndSecretAndIsNotReadyYet() throws SQLException {
+  void aNewDatasetGetsItsInstanceWhichOnlyItsDataOutlives() throws SQLException {
     var dataset = new Dataset();
     dataset.setMetadata(new ObjectMetaBuilder().withName("music-2026").build());
     k8s.resource(dataset).create();
@@ -142,6 +144,35 @@ class OperatorIT {
       assertThat(rs.next()).isTrue();
       assertThat(rs.getString(1)).isEqualTo("ls-music-2026");
     }
+
+    var deployment = k8s.apps().deployments().withName("ls-music-2026");
+    await().atMost(Duration.ofMinutes(1)).until(() -> deployment.get() != null);
+    var pod = deployment.get().getSpec().getTemplate().getSpec();
+    var container = pod.getContainers().getFirst();
+    var migrate = pod.getInitContainers().getFirst();
+    assertThat(container.getImage()).isEqualTo("vidstream-label-studio:it");
+    // The YAML's anchors resolved: the migration has the same environment.
+    assertThat(migrate.getEnv()).isEqualTo(container.getEnv()).isNotEmpty();
+    assertThat(migrate.getEnvFrom()).isEqualTo(container.getEnvFrom());
+    assertThat(container.getEnv())
+        .anySatisfy(e -> {
+          assertThat(e.getName()).isEqualTo("LABEL_STUDIO_HOST");
+          assertThat(e.getValue()).isEqualTo("https://music-2026.vidstream.test");
+        });
+    var service = k8s.services().withName("ls-music-2026");
+    var volume = k8s.persistentVolumeClaims().withName("ls-music-2026");
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() -> service.get() != null && volume.get() != null);
+    assertThat(service.get().getSpec().getSelector())
+        .isEqualTo(deployment.get().getSpec().getSelector().getMatchLabels());
+
+    // Deleted: the instance goes, its files and database stay.
+    k8s.resources(Dataset.class).withName("music-2026").delete();
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() -> deployment.get() == null && service.get() == null && secret.get() == null);
+    assertThat(volume.get()).isNotNull();
   }
 
   static Map<String, String> decoded(Secret secret) {

@@ -48,7 +48,8 @@ class LabelStudioSetupTest {
           null,
           ls.baseUrl(),
           URI.create("http://s3.internal:3900"),
-          URI.create("http://hooks.internal:8080"));
+          URI.create("http://hooks.internal:8080"),
+          null);
   final LabelStudioSetup setup =
       new LabelStudioSetup(
           new LabelStudios(RestClient.builder(), props, secrets),
