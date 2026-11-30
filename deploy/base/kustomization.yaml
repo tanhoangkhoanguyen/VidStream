@@ -10,8 +10,11 @@ resources:
   - garage/garage.yaml
   - web/web.yaml
   - traefik/routes.yaml
+  - label-studio/label-studio.yaml
 configMapGenerator:
   - name: postgres-init
     files: [postgres/init.sh]
   - name: garage-config
     files: [garage/garage.toml]
+  - name: ls-ssrf
+    envs: [label-studio/ssrf.env]
