@@ -23,6 +23,8 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
 import io.github.tanhoangkhoanguyen.vidstream.storage.S3Properties;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -40,6 +42,7 @@ class LabelStudioSetupTest {
   static final String DATASET = "music-2026";
 
   final InstanceSecrets secrets = new InstanceSecrets("test-master-key-0123456789abcdef");
+  final List<String> readKeys = new ArrayList<>();
   final LabelStudioProperties props =
       new LabelStudioProperties(
           null,
@@ -51,7 +54,8 @@ class LabelStudioSetupTest {
           new LabelStudios(RestClient.builder(), props, secrets),
           props,
           secrets,
-          new S3Properties(null, null, "garage", null, null, null, null, null));
+          new S3Properties(null, null, "garage", null, null, null, null, null),
+          (bucket, keyId, secret) -> readKeys.add(bucket + ":" + keyId + ":" + secret));
 
   void stubLists(String projects, String storages, String webhooks) {
     ls.stubFor(
@@ -77,6 +81,10 @@ class LabelStudioSetupTest {
         post("/api/webhooks").willReturn(okJson(Fixtures.read("label-studio/webhook.json"))));
 
     assertThat(setup.ensure(DATASET, OptionalLong.empty())).isEqualTo(1);
+
+    assertThat(readKeys)
+        .containsExactly(
+            "clips-music-2026:" + secrets.s3KeyId(DATASET) + ":" + secrets.s3Secret(DATASET));
 
     ls.verify(
         postRequestedFor(urlPathEqualTo("/api/projects"))

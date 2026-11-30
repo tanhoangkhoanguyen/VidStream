@@ -2,9 +2,11 @@ package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.LabelStudioClient.S3Source;
 import io.github.tanhoangkhoanguyen.vidstream.storage.ClipStore;
+import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import io.github.tanhoangkhoanguyen.vidstream.storage.S3Properties;
 import java.util.Map;
 import java.util.OptionalLong;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -23,20 +25,37 @@ public class LabelStudioSetup {
   /** The webhook's proof of which instance sent it. */
   public static final String SECRET_HEADER = "X-Vidstream-Secret";
 
+  interface ReadKeys {
+    void allowRead(String bucket, String keyId, String secret);
+  }
+
   private final LabelStudios instances;
   private final LabelStudioProperties props;
   private final InstanceSecrets secrets;
   private final String region;
+  private final ReadKeys readKeys;
+
+  @Autowired
+  LabelStudioSetup(
+      LabelStudios instances,
+      LabelStudioProperties props,
+      InstanceSecrets secrets,
+      S3Properties s3,
+      GarageAdmin garage) {
+    this(instances, props, secrets, s3, garage::allowRead);
+  }
 
   LabelStudioSetup(
       LabelStudios instances,
       LabelStudioProperties props,
       InstanceSecrets secrets,
-      S3Properties s3) {
+      S3Properties s3,
+      ReadKeys readKeys) {
     this.instances = instances;
     this.props = props;
     this.secrets = secrets;
     this.region = s3.region();
+    this.readKeys = readKeys;
   }
 
   /**
@@ -49,10 +68,13 @@ public class LabelStudioSetup {
     var ls = instances.client(name);
     long project = project(ls, name, stored);
 
+    // Its own key, read-only: Label Studio checks it on the bucket when the storage is saved.
+    var bucket = ClipStore.bucket(name);
+    readKeys.allowRead(bucket, secrets.s3KeyId(name), secrets.s3Secret(name));
     var source =
         new S3Source(
             STORAGE,
-            ClipStore.bucket(name),
+            bucket,
             props.s3Endpoint(),
             region,
             secrets.s3KeyId(name),

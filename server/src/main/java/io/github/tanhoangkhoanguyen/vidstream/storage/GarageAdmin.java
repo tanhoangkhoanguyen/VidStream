@@ -12,7 +12,7 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Sets Garage up through its admin API (docs/spikes/k3s.md): at web startup the node's role and the
- * server's key, then each dataset's bucket. Reruns change nothing.
+ * server's key, then each dataset's bucket and read key. Reruns change nothing.
  */
 @Component
 @Profile("web")
@@ -84,6 +84,12 @@ public class GarageAdmin implements ApplicationRunner {
     } catch (HttpClientErrorException.Conflict e) {
       // Imported at an earlier start.
     }
+  }
+
+  /** Lets a key read one bucket, which must exist. The key is imported if new. */
+  public void allowRead(String bucket, String keyId, String secret) {
+    importKey(keyId, secret, bucket + "-read");
+    allow(bucket, keyId, false);
   }
 
   private void allow(String bucket, String keyId, boolean write) {
