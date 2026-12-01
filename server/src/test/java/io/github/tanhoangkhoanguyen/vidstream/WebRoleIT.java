@@ -2,6 +2,7 @@ package io.github.tanhoangkhoanguyen.vidstream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -30,6 +31,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
@@ -131,12 +133,14 @@ class WebRoleIT {
     return mvc.get().uri("https://" + host + "/internal/gate");
   }
 
+  final RequestPostProcessor member =
+      oauth2Login()
+          .attributes(a -> a.put("login", "member@example.edu"))
+          .authorities(DatasetAuthorities.of("a"));
+
   @Test
   void gateLetsMembersIntoTheirDatasetsOnly() {
-    var member =
-        oauth2Login()
-            .attributes(a -> a.put("login", "member@example.edu"))
-            .authorities(DatasetAuthorities.of("a"));
+    given(instances.ready("a")).willReturn(true);
     assertThat(gate("a.vidstream.test").with(member))
         .hasStatus(HttpStatus.OK)
         .hasHeader("X-Vidstream-User", "member@example.edu")
@@ -148,6 +152,17 @@ class WebRoleIT {
     // No login: no one for Label Studio to sign in.
     assertThat(gate("a.vidstream.test").with(oauth2Login().authorities(DatasetAuthorities.of("a"))))
         .hasStatus(HttpStatus.UNAUTHORIZED);
+  }
+
+  @Test
+  void gateStartsAStoppedInstanceAndAsksForARefresh() {
+    assertThat(gate("a.vidstream.test").with(member))
+        .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+        .hasHeader("Retry-After", "120")
+        .doesNotContainHeader("X-Vidstream-Gate")
+        .bodyText()
+        .contains("Refresh this page");
+    then(instances).should().markUsed("a");
   }
 
   @Test

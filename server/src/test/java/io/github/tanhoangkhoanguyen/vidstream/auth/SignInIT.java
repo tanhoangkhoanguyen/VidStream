@@ -6,6 +6,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
@@ -107,6 +109,7 @@ class SignInIT {
 
   @Test
   void signInStoresUserAndMembershipAndOpensTheGate() {
+    given(instances.ready(any())).willReturn(true);
     var session = new MockHttpSession();
     signIn(session);
 
