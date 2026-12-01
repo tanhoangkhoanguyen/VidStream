@@ -12,6 +12,7 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMoc
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.mockito.Mockito.mock;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
@@ -52,7 +53,7 @@ class TaskImporterIT {
         new TaskImporter(
             jdbc,
             new TransactionTemplate(txManager),
-            new LabelStudios(RestClient.builder(), props, secrets));
+            new LabelStudios(RestClient.builder(), props, secrets, mock(Instances.class)));
     long dataset =
         jdbc.sql(
                 "INSERT INTO datasets (name, box_folder_id, clip_seconds, min_last_clip_seconds,"

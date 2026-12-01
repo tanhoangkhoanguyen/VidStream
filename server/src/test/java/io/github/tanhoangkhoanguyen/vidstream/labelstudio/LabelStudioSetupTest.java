@@ -18,6 +18,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
@@ -52,7 +53,7 @@ class LabelStudioSetupTest {
           null);
   final LabelStudioSetup setup =
       new LabelStudioSetup(
-          new LabelStudios(RestClient.builder(), props, secrets),
+          new LabelStudios(RestClient.builder(), props, secrets, mock(Instances.class)),
           props,
           secrets,
           new S3Properties(null, null, "garage", null, null, null, null, null),

@@ -133,7 +133,19 @@ class OperatorIT {
     var requests = new InstanceRequests(k8s);
     requests.request("music-2026");
     requests.request("music-2026");
-    usedAt(Instant.now());
+    // Used: recorded in the background, at most once a minute; a request leaves it.
+    requests.markUsed("music-2026");
+    var used = k8s.resources(Dataset.class).withName("music-2026");
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() -> used.get().getSpec() != null && used.get().getSpec().activeAt() != null);
+    var activeAt = used.get().getSpec().activeAt();
+    requests.markUsed("music-2026");
+    requests.request("music-2026");
+    await()
+        .during(Duration.ofSeconds(3))
+        .atMost(Duration.ofSeconds(10))
+        .until(() -> activeAt.equals(used.get().getSpec().activeAt()));
 
     var secret = k8s.secrets().withName("ls-music-2026");
     await().atMost(Duration.ofMinutes(1)).until(() -> secret.get() != null);
