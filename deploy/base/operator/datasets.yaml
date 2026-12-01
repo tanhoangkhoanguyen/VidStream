@@ -16,6 +16,10 @@ spec:
       openAPIV3Schema:
         properties:
           spec:
+            properties:
+              activeAt:
+                format: "date-time"
+                type: "string"
             type: "object"
           status:
             properties:
