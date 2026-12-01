@@ -23,6 +23,7 @@ import java.io.FileInputStream;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +53,7 @@ import org.testcontainers.utility.DockerImageName;
       "vidstream.label-studio.key=" + OperatorIT.KEY,
       "vidstream.label-studio.image=vidstream-label-studio:it",
       "vidstream.domain=vidstream.test",
+      "vidstream.operator.idle=10m",
       "management.server.port=0"
     })
 @Import({OperatorIT.K3s.class, PostgresTestConfig.class})
@@ -131,6 +133,7 @@ class OperatorIT {
     var requests = new InstanceRequests(k8s);
     requests.request("music-2026");
     requests.request("music-2026");
+    usedAt(Instant.now());
 
     var secret = k8s.secrets().withName("ls-music-2026");
     await().atMost(Duration.ofMinutes(1)).until(() -> secret.get() != null);
@@ -223,9 +226,19 @@ class OperatorIT {
         "status", Map.of("conditions", List.of(Map.of("type", "Ready", "status", "True"))));
     k8s.resource(issued).updateStatus();
     await().atMost(Duration.ofMinutes(1)).until(() -> status.get().getStatus().ready());
-    deployment.scale(0);
+
+    // Unused for the idle time: stopped when it is up, with no event to wake the operator.
+    usedAt(Instant.now().minus(Duration.ofMinutes(10)).plusSeconds(5));
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() -> deployment.get().getSpec().getReplicas() == 0);
     available(deployment, 0);
     await().atMost(Duration.ofMinutes(1)).until(() -> !status.get().getStatus().ready());
+    // Used again: started.
+    usedAt(Instant.now());
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() -> deployment.get().getSpec().getReplicas() == 1);
 
     // Deleted: the instance goes, its files and database stay.
     k8s.resources(Dataset.class).withName("music-2026").delete();
@@ -248,6 +261,16 @@ class OperatorIT {
               .build());
       return d;
     });
+  }
+
+  /** As the web node records it. */
+  void usedAt(Instant time) {
+    k8s.resources(Dataset.class)
+        .withName("music-2026")
+        .edit(d -> {
+          d.setSpec(new Dataset.Spec(time));
+          return d;
+        });
   }
 
   NonNamespaceOperation<

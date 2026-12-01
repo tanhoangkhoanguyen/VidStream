@@ -21,8 +21,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Brings up a dataset's Label Studio. Its Kubernetes resources are standalone dependents, so they
- * can take Spring beans; each is watched, and put back if changed. Their events reconcile again:
- * nothing is polled.
+ * can take Spring beans; each is watched, and put back if changed. Their events reconcile again; a
+ * running instance also when its idle time is up.
  */
 @Component
 @Profile("operator")
@@ -38,7 +38,8 @@ class DatasetReconciler implements Reconciler<Dataset> {
       InstanceDatabase database,
       InstanceSecrets secrets,
       VidStreamProperties props,
-      LabelStudioProperties labelStudio) {
+      LabelStudioProperties labelStudio,
+      OperatorProperties operator) {
     this.database = database;
     var config =
         Map.of(
@@ -46,7 +47,8 @@ class DatasetReconciler implements Reconciler<Dataset> {
             "image",
                 Objects.requireNonNull(
                     labelStudio.image(), "vidstream.label-studio.image is not set"));
-    this.deployment = new InstanceDeployment(new Manifest("deployment.yaml", config));
+    this.deployment =
+        new InstanceDeployment(new Manifest("deployment.yaml", config), operator.idle());
     this.certificate = new InstanceCertificate(new Manifest("certificate.yaml", config));
     this.resources =
         List.of(
@@ -69,9 +71,15 @@ class DatasetReconciler implements Reconciler<Dataset> {
     database.ensure(dataset.getMetadata().getName());
     resources.forEach(r -> r.reconcile(dataset, context));
     var status = new Dataset.Status(running(dataset, context) && issued(dataset, context));
-    if (status.equals(dataset.getStatus())) return UpdateControl.noUpdate();
-    dataset.setStatus(status);
-    return UpdateControl.patchStatus(dataset);
+    UpdateControl<Dataset> control;
+    if (status.equals(dataset.getStatus())) control = UpdateControl.noUpdate();
+    else {
+      dataset.setStatus(status);
+      control = UpdateControl.patchStatus(dataset);
+    }
+    // A newer activeAt reconciles sooner, and its schedule replaces this one.
+    var awake = deployment.awake(dataset);
+    return awake.isZero() ? control : control.rescheduleAfter(awake);
   }
 
   // Not the Available condition: it holds at 0 replicas too.
