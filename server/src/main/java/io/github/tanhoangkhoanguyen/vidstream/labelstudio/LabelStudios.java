@@ -1,15 +1,20 @@
 package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 
+import java.time.Duration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
- * The client of a dataset's Label Studio. Taking one marks the instance used: it starts if stopped.
+ * The client of a dataset's Label Studio. Taking one marks the instance used and waits until it is
+ * up: a stopped one starts in about 30 s. Not up within {@link #START}: its calls fail, and the
+ * caller retries.
  */
 @Component
 @Profile("web")
 public class LabelStudios {
+
+  static final Duration START = Duration.ofMinutes(2);
 
   private final RestClient.Builder builder;
   private final LabelStudioProperties props;
@@ -29,6 +34,7 @@ public class LabelStudios {
 
   public LabelStudioClient client(String dataset) {
     instances.markUsed(dataset);
+    instances.awaitReady(dataset, START);
     // A copy: the shared builder would keep this instance's base URL and token.
     return new LabelStudioClient(builder.clone(), props.url(dataset), secrets.apiToken(dataset));
   }

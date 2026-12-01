@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -126,11 +127,17 @@ class OperatorIT {
 
   @Autowired KubernetesClient k8s;
   @Autowired PostgreSQLContainer postgres;
+  InstanceRequests requests;
+
+  @AfterEach
+  void closeRequests() {
+    if (requests != null) requests.close();
+  }
 
   @Test
   void aNewDatasetGetsItsInstanceWhichOnlyItsDataOutlives() throws SQLException {
     // As the web node asks; again changes nothing.
-    var requests = new InstanceRequests(k8s);
+    requests = new InstanceRequests(k8s);
     requests.request("music-2026");
     requests.request("music-2026");
     // Used: recorded in the background, at most once a minute; a request leaves it.
@@ -238,6 +245,8 @@ class OperatorIT {
         "status", Map.of("conditions", List.of(Map.of("type", "Ready", "status", "True"))));
     k8s.resource(issued).updateStatus();
     await().atMost(Duration.ofMinutes(1)).until(() -> status.get().getStatus().ready());
+    // As the web node sees it.
+    assertThat(requests.awaitReady("music-2026", Duration.ofMinutes(1))).isTrue();
 
     // Unused for the idle time: stopped when it is up, with no event to wake the operator.
     usedAt(Instant.now().minus(Duration.ofMinutes(10)).plusSeconds(5));
@@ -246,6 +255,7 @@ class OperatorIT {
         .until(() -> deployment.get().getSpec().getReplicas() == 0);
     available(deployment, 0);
     await().atMost(Duration.ofMinutes(1)).until(() -> !status.get().getStatus().ready());
+    await().atMost(Duration.ofMinutes(1)).until(() -> !requests.ready("music-2026"));
     // Used again: started.
     usedAt(Instant.now());
     await()

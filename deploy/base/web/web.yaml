@@ -75,7 +75,8 @@ spec:
     - {name: http, port: 8080}
     - {name: grpc, port: 9090}
 ---
-# It asks the operator for each dataset's Label Studio (a Dataset, applied server-side).
+# It asks the operator for each dataset's Label Studio (a Dataset, applied server-side), and
+# watches whether each is ready.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -88,7 +89,7 @@ metadata:
 rules:
   - apiGroups: [vidstream.tanhoangkhoanguyen.github.io]
     resources: [datasets]
-    verbs: [create, patch]
+    verbs: [list, watch, create, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
