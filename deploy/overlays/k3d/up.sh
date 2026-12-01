@@ -59,24 +59,30 @@ kc -n cert-manager rollout status deploy/cert-manager-webhook --timeout=180s
 kc -n cert-manager create secret tls vidstream-ca --cert "$ca/rootCA.pem" --key "$ca/rootCA-key.pem" \
   --dry-run=client -o yaml | kc apply -f -
 
-# Pods resolve the hosts to Traefik, as browsers here do to 127.0.0.1. k3s installs Traefik after
-# the cluster is up.
+# Pods resolve the domain and every host under it to Traefik, as browsers here do to 127.0.0.1:
+# cert-manager checks each dataset's host before asking the CA. k3s installs Traefik after the
+# cluster is up.
 until kc -n kube-system get svc traefik >/dev/null 2>&1; do sleep 2; done
 traefik=$(kc -n kube-system get svc traefik -o jsonpath='{.spec.clusterIP}')
 kc -n kube-system create configmap coredns-custom --dry-run=client -o yaml \
   --from-literal=vidstream.server="$domain:53 {
-  hosts {
-    $traefik $domain s3.$domain
+  template IN A $domain {
+    answer \"{{ .Name }} 60 IN A $traefik\"
+  }
+  template IN AAAA $domain {
+    rcode NOERROR
   }
 }" | kc apply -f -
 kc -n kube-system rollout restart deploy/coredns
 
 (cd "$root" && ./gradlew -q :server:bootJar)
 docker build -q -t vidstream:dev "$root/server"
-k3d image import -c "$cluster" vidstream:dev
+docker build -q -t vidstream-label-studio:1.23.2 "$root/deploy/label-studio"
+k3d image import -c "$cluster" vidstream:dev vidstream-label-studio:1.23.2
 
 kc apply -k .
 # Same tag, new image: restart to take it.
-kc -n vidstream rollout restart deploy/web deploy/worker
+kc -n vidstream rollout restart deploy/web deploy/worker deploy/operator
 kc -n vidstream rollout status deploy/web --timeout=300s
+kc -n vidstream rollout status deploy/operator --timeout=300s
 echo "Up: https://$domain"

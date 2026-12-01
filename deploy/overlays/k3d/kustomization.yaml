@@ -16,6 +16,7 @@ configMapGenerator:
     literals:
       - VIDSTREAM_DOMAIN=vidstream.localhost
       - S3_HOST=s3.vidstream.localhost
+      - LABEL_STUDIO_IMAGE=vidstream-label-studio:1.23.2
 secretGenerator:
   - name: vidstream-secrets
     envs: [.env, derived.env]

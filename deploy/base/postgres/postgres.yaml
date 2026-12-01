@@ -1,4 +1,5 @@
-# VidStream's database and each Label Studio's: init.sh makes one database and owner per service.
+# VidStream's database and each Label Studio's: init.sh makes VidStream's, the operator each
+# instance's.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

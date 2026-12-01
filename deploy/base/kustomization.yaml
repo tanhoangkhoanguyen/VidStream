@@ -1,5 +1,5 @@
 # VidStream on k3s: the base. An overlay (../overlays/) adds the vidstream-config ConfigMap
-# (VIDSTREAM_DOMAIN, S3_HOST) with ../components/hosts, a ClusterIssuer "vidstream"
+# (VIDSTREAM_DOMAIN, S3_HOST, LABEL_STUDIO_IMAGE) with ../components/hosts, a ClusterIssuer "vidstream"
 # (e.g. ../components/letsencrypt) and the vidstream-secrets Secret from its .env. It sets namespace vidstream too: generated names are then found.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -7,6 +7,7 @@ namespace: vidstream
 resources:
   - namespace.yaml
   - operator/datasets.yaml
+  - operator/operator.yaml
   - postgres/postgres.yaml
   - garage/garage.yaml
   - web/web.yaml
@@ -18,5 +19,7 @@ configMapGenerator:
     files: [postgres/init.sh]
   - name: garage-config
     files: [garage/garage.toml]
+  # By name in each instance's Deployment, which the operator writes: no hash suffix.
   - name: ls-ssrf
     envs: [label-studio/ssrf.env]
+    options: {disableNameSuffixHash: true}
