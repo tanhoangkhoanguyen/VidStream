@@ -1,5 +1,7 @@
 package io.github.tanhoangkhoanguyen.vidstream.operator;
 
+import io.fabric8.kubernetes.api.model.apps.Deployment;
+import io.fabric8.kubernetes.api.model.apps.DeploymentStatus;
 import io.github.tanhoangkhoanguyen.vidstream.config.VidStreamProperties;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.LabelStudioProperties;
@@ -19,7 +21,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Brings up a dataset's Label Studio. Its Kubernetes resources are standalone dependents, so they
- * can take Spring beans; each is watched, and put back if changed.
+ * can take Spring beans; each is watched, and put back if changed. Their events reconcile again:
+ * nothing is polled.
  */
 @Component
 @Profile("operator")
@@ -27,6 +30,8 @@ import org.springframework.stereotype.Component;
 class DatasetReconciler implements Reconciler<Dataset> {
 
   private final InstanceDatabase database;
+  private final InstanceDeployment deployment;
+  private final InstanceCertificate certificate;
   private final List<DependentResource<?, Dataset>> resources;
 
   DatasetReconciler(
@@ -41,13 +46,15 @@ class DatasetReconciler implements Reconciler<Dataset> {
             "image",
                 Objects.requireNonNull(
                     labelStudio.image(), "vidstream.label-studio.image is not set"));
+    this.deployment = new InstanceDeployment(new Manifest("deployment.yaml", config));
+    this.certificate = new InstanceCertificate(new Manifest("certificate.yaml", config));
     this.resources =
         List.of(
             new InstanceSecret(secrets),
             new InstanceVolume(new Manifest("pvc.yaml", config)),
-            new InstanceDeployment(new Manifest("deployment.yaml", config)),
+            deployment,
             new InstanceService(new Manifest("service.yaml", config)),
-            new InstanceCertificate(new Manifest("certificate.yaml", config)),
+            certificate,
             new InstanceRoute(new Manifest("ingressroute.yaml", config)));
   }
 
@@ -61,7 +68,29 @@ class DatasetReconciler implements Reconciler<Dataset> {
   public UpdateControl<Dataset> reconcile(Dataset dataset, Context<Dataset> context) {
     database.ensure(dataset.getMetadata().getName());
     resources.forEach(r -> r.reconcile(dataset, context));
-    dataset.setStatus(new Dataset.Status(false));
+    var status = new Dataset.Status(running(dataset, context) && issued(dataset, context));
+    if (status.equals(dataset.getStatus())) return UpdateControl.noUpdate();
+    dataset.setStatus(status);
     return UpdateControl.patchStatus(dataset);
+  }
+
+  // Not the Available condition: it holds at 0 replicas too.
+  private boolean running(Dataset dataset, Context<Dataset> context) {
+    return deployment
+        .getSecondaryResource(dataset, context)
+        .map(Deployment::getStatus)
+        .map(DeploymentStatus::getAvailableReplicas)
+        .filter(available -> available > 0)
+        .isPresent();
+  }
+
+  private boolean issued(Dataset dataset, Context<Dataset> context) {
+    return certificate
+        .getSecondaryResource(dataset, context)
+        .map(c -> c.<List<Map<String, Object>>>get("status", "conditions"))
+        .filter(conditions ->
+            conditions.stream()
+                .anyMatch(c -> "Ready".equals(c.get("type")) && "True".equals(c.get("status"))))
+        .isPresent();
   }
 }

@@ -10,11 +10,14 @@ import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResourceList;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.Secret;
+import io.fabric8.kubernetes.api.model.apps.Deployment;
+import io.fabric8.kubernetes.api.model.apps.DeploymentStatusBuilder;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import io.fabric8.kubernetes.client.dsl.NonNamespaceOperation;
 import io.fabric8.kubernetes.client.dsl.Resource;
+import io.fabric8.kubernetes.client.dsl.RollableScalableResource;
 import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import java.io.FileInputStream;
@@ -39,7 +42,11 @@ import org.testcontainers.k3s.K3sContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/** The operator role on a real k3s (as on A1), with Postgres as its superuser. */
+/**
+ * The operator role on a real k3s (as on A1), with Postgres as its superuser. No pods: k3s runs no
+ * deployment controller, and the test writes each Deployment's status. Whether Label Studio really
+ * runs is the k3d smoke test's.
+ */
 @SpringBootTest(
     properties = {
       "vidstream.role=operator",
@@ -53,6 +60,14 @@ class OperatorIT {
 
   static final K3sContainer K3S =
       new K3sContainer(DockerImageName.parse("rancher/k3s:v1.37.2-k3s1"));
+
+  static {
+    K3S.withCommand(
+        "server",
+        "--disable=traefik",
+        "--tls-san=" + K3S.getHost(),
+        "--kube-controller-manager-arg=controllers=*,-deployment-controller");
+  }
 
   @TestConfiguration(proxyBeanMethods = false)
   static class K3s {
@@ -196,6 +211,22 @@ class OperatorIT {
     assertThat(certificate.get().<String>get("spec", "dnsNames", 0))
         .isEqualTo("music-2026.vidstream.test");
 
+    // Ready once Label Studio runs and its certificate is issued (both by hand here).
+    var status = k8s.resources(Dataset.class).withName("music-2026");
+    available(deployment, 1);
+    await()
+        .during(Duration.ofSeconds(2))
+        .atMost(Duration.ofSeconds(5))
+        .until(() -> !status.get().getStatus().ready());
+    var issued = certificate.get();
+    issued.setAdditionalProperty(
+        "status", Map.of("conditions", List.of(Map.of("type", "Ready", "status", "True"))));
+    k8s.resource(issued).updateStatus();
+    await().atMost(Duration.ofMinutes(1)).until(() -> status.get().getStatus().ready());
+    deployment.scale(0);
+    available(deployment, 0);
+    await().atMost(Duration.ofMinutes(1)).until(() -> !status.get().getStatus().ready());
+
     // Deleted: the instance goes, its files and database stay.
     k8s.resources(Dataset.class).withName("music-2026").delete();
     await()
@@ -204,6 +235,19 @@ class OperatorIT {
             Stream.of(deployment, service, secret, route, certificate)
                 .allMatch(r -> r.get() == null));
     assertThat(volume.get()).isNotNull();
+  }
+
+  /** As the deployment controller would report it. */
+  static void available(RollableScalableResource<Deployment> deployment, int replicas) {
+    deployment.editStatus(d -> {
+      d.setStatus(
+          new DeploymentStatusBuilder()
+              .withReplicas(replicas)
+              .withReadyReplicas(replicas)
+              .withAvailableReplicas(replicas)
+              .build());
+      return d;
+    });
   }
 
   NonNamespaceOperation<
