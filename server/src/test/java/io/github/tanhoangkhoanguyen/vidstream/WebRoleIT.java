@@ -12,6 +12,7 @@ import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetCreation;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
 import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,8 @@ class WebRoleIT {
   @MockitoBean DatasetCreation creation;
   // No Garage here: GarageAdminIT sets one up.
   @MockitoBean GarageAdmin garage;
+  // No cluster here: OperatorIT applies Datasets on k3s.
+  @MockitoBean Instances instances;
 
   @LocalServerPort int port;
 

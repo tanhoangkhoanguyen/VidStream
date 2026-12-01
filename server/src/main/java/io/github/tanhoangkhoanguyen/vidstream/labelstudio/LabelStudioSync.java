@@ -21,9 +21,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Sets up datasets' Label Studio and keeps each project ID, on one background thread: at startup
- * every active dataset, when a dataset is created, and every minute the ones that failed (an
- * instance still starting). Idle otherwise.
+ * Brings up datasets' Label Studio, sets each up and keeps its project ID, on one background
+ * thread: at startup every active dataset, when a dataset is created, and every minute the ones
+ * that failed (an instance still starting). Idle otherwise.
  */
 @Component
 @Profile("web")
@@ -43,8 +43,14 @@ public class LabelStudioSync {
   private final BlockingQueue<String> created = new LinkedBlockingQueue<>();
 
   @Autowired
-  LabelStudioSync(JdbcClient jdbc, LabelStudioSetup setup) {
-    this(jdbc, setup::ensure, RETRY);
+  LabelStudioSync(JdbcClient jdbc, Instances instances, LabelStudioSetup setup) {
+    this(
+        jdbc,
+        (dataset, stored) -> {
+          instances.request(dataset);
+          return setup.ensure(dataset, stored);
+        },
+        RETRY);
   }
 
   LabelStudioSync(JdbcClient jdbc, Setup setup, Duration retry) {

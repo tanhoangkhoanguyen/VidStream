@@ -8,7 +8,6 @@ import static org.awaitility.Awaitility.await;
 
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResourceList;
-import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.api.model.apps.DeploymentStatusBuilder;
@@ -128,9 +127,10 @@ class OperatorIT {
 
   @Test
   void aNewDatasetGetsItsInstanceWhichOnlyItsDataOutlives() throws SQLException {
-    var dataset = new Dataset();
-    dataset.setMetadata(new ObjectMetaBuilder().withName("music-2026").build());
-    k8s.resource(dataset).create();
+    // As the web node asks; again changes nothing.
+    var requests = new InstanceRequests(k8s);
+    requests.request("music-2026");
+    requests.request("music-2026");
 
     var secret = k8s.secrets().withName("ls-music-2026");
     await().atMost(Duration.ofMinutes(1)).until(() -> secret.get() != null);

@@ -11,6 +11,7 @@ import static org.mockito.BDDMockito.given;
 
 import io.github.tanhoangkhoanguyen.vidstream.auth.MemberTokens;
 import io.github.tanhoangkhoanguyen.vidstream.box.BoxClient;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
 import io.github.tanhoangkhoanguyen.vidstream.media.TestMedia;
 import io.github.tanhoangkhoanguyen.vidstream.queue.JobQueue.Type;
 import io.github.tanhoangkhoanguyen.vidstream.queue.StaleLeaseException;
@@ -79,6 +80,8 @@ class WorkerEndToEndIT {
   @Autowired JdbcClient jdbc;
   @MockitoBean MemberTokens members;
   @MockitoBean BoxClient box;
+  // No cluster here: OperatorIT applies Datasets on k3s.
+  @MockitoBean Instances instances;
   URI server;
   long user;
   long dataset;

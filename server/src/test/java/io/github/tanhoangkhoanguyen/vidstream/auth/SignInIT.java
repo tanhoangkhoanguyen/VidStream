@@ -10,6 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
 import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.net.URI;
 import org.junit.jupiter.api.AfterEach;
@@ -61,6 +62,8 @@ class SignInIT {
   @Autowired MockMvcTester mvc;
   // No Garage here: GarageAdminIT sets one up.
   @MockitoBean GarageAdmin garage;
+  // No cluster here: OperatorIT applies Datasets on k3s.
+  @MockitoBean Instances instances;
   @Autowired JdbcClient jdbc;
 
   @BeforeEach
