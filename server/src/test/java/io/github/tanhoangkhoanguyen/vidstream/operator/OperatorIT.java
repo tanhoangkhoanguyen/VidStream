@@ -6,11 +6,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 import static org.awaitility.Awaitility.await;
 
+import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
+import io.fabric8.kubernetes.api.model.GenericKubernetesResourceList;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import io.fabric8.kubernetes.client.dsl.NonNamespaceOperation;
+import io.fabric8.kubernetes.client.dsl.Resource;
 import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import java.io.FileInputStream;
@@ -18,8 +22,10 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -64,25 +70,34 @@ class OperatorIT {
     return new KubernetesClientBuilder().withConfig(config).build();
   }
 
+  /** Ours, and the stand-ins of Traefik's and cert-manager's. */
+  static final List<String> CRDS =
+      List.of("../deploy/base/operator/datasets.yaml", "src/test/resources/operator/crds.yaml");
+
   @BeforeAll
   static void startK3s() throws Exception {
     K3S.start();
-    try (var client = client();
-        var crd = new FileInputStream("../deploy/base/operator/datasets.yaml")) {
-      var applied = client.apiextensions().v1().customResourceDefinitions().load(crd).create();
-      client
-          .apiextensions()
-          .v1()
-          .customResourceDefinitions()
-          .resource(applied)
-          .waitUntilCondition(
-              c ->
-                  c.getStatus() != null
-                      && c.getStatus().getConditions().stream()
-                          .anyMatch(x ->
-                              x.getType().equals("Established") && x.getStatus().equals("True")),
-              1,
-              TimeUnit.MINUTES);
+    try (var client = client()) {
+      for (var file : CRDS) {
+        try (var in = new FileInputStream(file)) {
+          for (var crd : client.load(in).create()) {
+            client
+                .apiextensions()
+                .v1()
+                .customResourceDefinitions()
+                .withName(crd.getMetadata().getName())
+                .waitUntilCondition(
+                    c ->
+                        c.getStatus() != null
+                            && c.getStatus().getConditions().stream()
+                                .anyMatch(x ->
+                                    x.getType().equals("Established")
+                                        && x.getStatus().equals("True")),
+                    1,
+                    TimeUnit.MINUTES);
+          }
+        }
+      }
     }
   }
 
@@ -167,12 +182,36 @@ class OperatorIT {
     assertThat(service.get().getSpec().getSelector())
         .isEqualTo(deployment.get().getSpec().getSelector().getMatchLabels());
 
+    var route = generic("traefik.io/v1alpha1", "IngressRoute").withName("ls-music-2026");
+    var certificate = generic("cert-manager.io/v1", "Certificate").withName("ls-music-2026");
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() -> route.get() != null && certificate.get() != null);
+    assertThat(route.get().<String>get("spec", "routes", 0, "match"))
+        .isEqualTo("Host(`music-2026.vidstream.test`)");
+    assertThat(route.get().<String>get("spec", "routes", 0, "services", 0, "name"))
+        .isEqualTo("ls-music-2026");
+    assertThat(route.get().<String>get("spec", "tls", "secretName"))
+        .isEqualTo(certificate.get().<String>get("spec", "secretName"));
+    assertThat(certificate.get().<String>get("spec", "dnsNames", 0))
+        .isEqualTo("music-2026.vidstream.test");
+
     // Deleted: the instance goes, its files and database stay.
     k8s.resources(Dataset.class).withName("music-2026").delete();
     await()
         .atMost(Duration.ofMinutes(1))
-        .until(() -> deployment.get() == null && service.get() == null && secret.get() == null);
+        .until(() ->
+            Stream.of(deployment, service, secret, route, certificate)
+                .allMatch(r -> r.get() == null));
     assertThat(volume.get()).isNotNull();
+  }
+
+  NonNamespaceOperation<
+          GenericKubernetesResource,
+          GenericKubernetesResourceList,
+          Resource<GenericKubernetesResource>>
+      generic(String apiVersion, String kind) {
+    return k8s.genericKubernetesResources(apiVersion, kind).inNamespace("default");
   }
 
   static Map<String, String> decoded(Secret secret) {

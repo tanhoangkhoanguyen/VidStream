@@ -46,7 +46,9 @@ class DatasetReconciler implements Reconciler<Dataset> {
             new InstanceSecret(secrets),
             new InstanceVolume(new Manifest("pvc.yaml", config)),
             new InstanceDeployment(new Manifest("deployment.yaml", config)),
-            new InstanceService(new Manifest("service.yaml", config)));
+            new InstanceService(new Manifest("service.yaml", config)),
+            new InstanceCertificate(new Manifest("certificate.yaml", config)),
+            new InstanceRoute(new Manifest("ingressroute.yaml", config)));
   }
 
   @Override

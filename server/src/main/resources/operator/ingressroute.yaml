@@ -1,0 +1,18 @@
+# A dataset's host. Every request passes the gate first, clip Range requests too; only a 2xx
+# reaches Label Studio.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: ${name}
+  labels: {app: label-studio, dataset: ${dataset}}
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`${dataset}.${domain}`)
+      kind: Rule
+      middlewares:
+        - name: gate
+      services:
+        - {name: ${name}, port: 8000}
+  tls:
+    secretName: ${name}-tls
