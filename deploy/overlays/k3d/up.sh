@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Brings VidStream up on a local k3d cluster, or updates it: rerun after a code change.
+# Usage: up.sh [k3d|smoke]. smoke: Box is fake (../smoke), for ./gradlew smokeTest.
 # Needs docker, k3d, kubectl, mkcert (its CA: mkcert -install), openssl and a JDK (keytool).
 set -euo pipefail
 cd "$(dirname "$0")"
+overlay=${1:-k3d}
+[[ $overlay =~ ^(k3d|smoke)$ ]] || { echo "Usage: up.sh [k3d|smoke]" >&2; exit 2; }
 root=../../..
 cluster=vidstream
 domain=vidstream.localhost
 kc() { kubectl --context "k3d-$cluster" "$@"; }
 hmac() { printf %s "$1" | openssl dgst -sha256 -hmac "$VIDSTREAM_LABELSTUDIO_KEY" | awk '{print $NF}'; }
 
-# Secrets, once: all but Box's, which you fill in (README.md).
+# Secrets, once: all but Box's, which you fill in (README.md); smoke needs none.
 if [[ ! -f .env ]]; then
   hex() { openssl rand -hex "$1"; }
   cat > .env <<EOF
@@ -24,11 +27,16 @@ GARAGE_ADMIN_TOKEN=$(hex 32)
 GARAGE_KEY_ID=GK$(hex 12)
 GARAGE_SECRET_KEY=$(hex 32)
 EOF
-  echo "Wrote .env: set BOX_CLIENT_ID and BOX_CLIENT_SECRET, then rerun." >&2
-  exit 1
+  if [[ $overlay == k3d ]]; then
+    echo "Wrote .env: set BOX_CLIENT_ID and BOX_CLIENT_SECRET, then rerun." >&2
+    exit 1
+  fi
 fi
 set -a; . ./.env; set +a
-[[ -n $BOX_CLIENT_ID && -n $BOX_CLIENT_SECRET ]] || { echo "Set Box's client in .env." >&2; exit 1; }
+if [[ $overlay == k3d && (-z $BOX_CLIENT_ID || -z $BOX_CLIENT_SECRET) ]]; then
+  echo "Set Box's client in .env." >&2
+  exit 1
+fi
 
 # Derived from the key, as InstanceSecrets derives them.
 worker_token=$(hmac worker:k3d)
@@ -80,9 +88,10 @@ docker build -q -t vidstream:dev "$root/server"
 docker build -q -t vidstream-label-studio:1.23.2 "$root/deploy/label-studio"
 k3d image import -c "$cluster" vidstream:dev vidstream-label-studio:1.23.2
 
-kc apply -k .
+kc apply -k "../$overlay"
 # Same tag, new image: restart to take it.
 kc -n vidstream rollout restart deploy/web deploy/worker deploy/operator
 kc -n vidstream rollout status deploy/web --timeout=300s
 kc -n vidstream rollout status deploy/operator --timeout=300s
+[[ $overlay == k3d ]] || kc -n vidstream rollout status deploy/box --timeout=120s
 echo "Up: https://$domain"
