@@ -8,6 +8,6 @@ A local cluster as the real one: Traefik with the gate, cert-manager, Garage, th
 
 Sign in at https://vidstream.localhost and create dataset `dev` for a Box folder you can read. The operator brings up its Label Studio (a first start takes a few minutes); then label at https://dev.vidstream.localhost.
 
-`./up.sh smoke` brings up the same with a fake Box ([../smoke](../smoke)): no Box app needed, one user, one video. Give it a cluster of its own: delete one `./up.sh` made first, or its datasets scan the fake Box.
+`./up.sh smoke` brings up the same with a fake Box ([../smoke](../smoke)): no Box app needed, one user, one video; then `./gradlew :server:smokeTest` runs the whole flow on it (a few minutes). Give it a cluster of its own: delete one `./up.sh` made first, or its datasets scan the fake Box.
 
 `k3d cluster delete vidstream` removes it all; `.env` stays. A cluster from before the operator (with a static `ls-dev`): delete it, then rerun `./up.sh`.
