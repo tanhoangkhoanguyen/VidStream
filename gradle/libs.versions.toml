@@ -42,6 +42,9 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version = "3.13.2" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version = "1.5.1" }
 awaitility = { module = "org.awaitility:awaitility" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+assertj-core = { module = "org.assertj:assertj-core" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

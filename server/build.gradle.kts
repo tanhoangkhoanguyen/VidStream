@@ -211,6 +211,34 @@ tasks.jacocoTestCoverageVerification {
 
 tasks.check { dependsOn(integrationTest, tasks.jacocoTestCoverageVerification) }
 
+// The whole flow over HTTPS, as a browser: on a cluster from `deploy/overlays/k3d/up.sh smoke`, so
+// not in `check`. No main classes: it sees only what a user sees.
+val smoke = sourceSets.create("smokeTest")
+
+dependencies {
+  "smokeTestImplementation"(enforcedPlatform(libs.spring.boot.bom))
+  "smokeTestImplementation"(libs.junit.jupiter)
+  "smokeTestImplementation"(libs.assertj.core)
+  "smokeTestImplementation"(libs.awaitility)
+  "smokeTestImplementation"(libs.jackson.databind)
+  "smokeTestRuntimeOnly"(libs.junit.platform.launcher)
+}
+
+tasks.register<Test>("smokeTest") {
+  description = "Runs the smoke test on the cluster from `deploy/overlays/k3d/up.sh smoke`."
+  group = "verification"
+  testClassesDirs = smoke.output.classesDirs
+  classpath = smoke.runtimeClasspath
+  useJUnitPlatform()
+  // up.sh's: the JDK's CAs and the cluster's (mkcert).
+  val truststore = rootProject.file("deploy/overlays/k3d/truststore.p12")
+  systemProperty("javax.net.ssl.trustStore", truststore.path)
+  systemProperty("javax.net.ssl.trustStorePassword", "changeit")
+  // Each run makes a new dataset: never up to date.
+  outputs.upToDateWhen { false }
+  doFirst { check(truststore.isFile) { "No $truststore: run deploy/overlays/k3d/up.sh smoke." } }
+}
+
 // Only the Boot jar ships, under a fixed name for the Dockerfile; the version is inside.
 tasks.jar { enabled = false }
 
