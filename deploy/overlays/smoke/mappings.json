@@ -1,0 +1,18 @@
+{"mappings": [
+  {"request": {"method": "POST", "url": "/oauth2/token"},
+   "response": {"status": 200, "headers": {"Content-Type": "application/json"},
+     "jsonBody": {"access_token": "smoke-access", "expires_in": 3600, "restricted_to": [],
+       "refresh_token": "smoke-refresh", "token_type": "bearer"}}},
+  {"request": {"method": "GET", "urlPath": "/2.0/users/me"},
+   "response": {"status": 200, "headers": {"Content-Type": "application/json"},
+     "jsonBody": {"type": "user", "id": "42", "name": "Smoke Test", "login": "smoke@example.edu"}}},
+  {"request": {"method": "GET", "urlPathPattern": "/2.0/folders/[0-9]+"},
+   "response": {"status": 200, "headers": {"Content-Type": "application/json"},
+     "jsonBody": {"type": "folder"}}},
+  {"request": {"method": "GET", "urlPathPattern": "/2.0/folders/[0-9]+/items"},
+   "response": {"status": 200, "headers": {"Content-Type": "application/json"},
+     "jsonBody": {"total_count": 1, "entries": [{"type": "file", "id": "11", "size": 92377,
+       "extension": "mp4", "sha1": "b2f352ae264aec38238d25396fa3ce0c5057b035"}]}}},
+  {"request": {"method": "GET", "urlPath": "/2.0/files/11/content"},
+   "response": {"status": 302, "headers": {"Location": "http://box:8080/video.mp4"}}}
+]}

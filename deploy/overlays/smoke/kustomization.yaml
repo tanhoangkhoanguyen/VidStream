@@ -1,0 +1,31 @@
+# The k3d stack with a fake Box (box.yaml), for ./gradlew smokeTest. No Box app needed: the web
+# node signs in to the fake with its own client. mappings.json lists video.mp4 by size and SHA-1.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vidstream
+resources:
+  - ../k3d
+  - box.yaml
+configMapGenerator:
+  - name: box-mappings
+    files: [mappings.json]
+  - name: box-files
+    files: [video.mp4]
+patches:
+  - target: {kind: Deployment, name: web}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_BOX_CLIENTID, value: smoke}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_BOX_CLIENTSECRET, value: smoke}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_BOX_TOKENURI, value: "http://box:8080/oauth2/token"}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_BOX_USERINFOURI, value: "http://box:8080/2.0/users/me"}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: VIDSTREAM_BOX_APIURL, value: "http://box:8080/2.0"}
