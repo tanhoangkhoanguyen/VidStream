@@ -125,6 +125,11 @@ class SignInIT {
         .containsExactly("a");
     assertThat(gate("a", session)).hasStatus(HttpStatus.OK);
     assertThat(gate("b", session)).hasStatus(HttpStatus.UNAUTHORIZED);
+    assertThat(
+            gate("a", session)
+                .header("X-Forwarded-Method", "DELETE")
+                .header("X-Forwarded-Uri", "/api/projects/1/"))
+        .hasStatus(HttpStatus.FORBIDDEN);
   }
 
   @Test

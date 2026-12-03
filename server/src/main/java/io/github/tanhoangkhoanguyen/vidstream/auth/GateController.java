@@ -17,10 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The proxy's forward auth for {@code <dataset>.<domain>}: 200 lets the request into that dataset's
- * Label Studio, 401 blocks it. Session only, no Box call: it runs on every request. A 200 names the
- * user, whom Label Studio signs in (docs/spikes/label-studio/sso.md), with the instance's secret:
- * the proxy holds none (docs/spikes/k3s.md). A member's request marks the instance used; while it
- * starts, a 503 page asks them to refresh (the proxy answers with it).
+ * Label Studio, 401 blocks it, 403 refuses a member's {@link GateRefusals}. Session only, no Box
+ * call: it runs on every request. A 200 names the user, whom Label Studio signs in
+ * (docs/spikes/label-studio/sso.md), with the instance's secret: the proxy holds none
+ * (docs/spikes/k3s.md). A member's request marks the instance used; while it starts, a 503 page
+ * asks them to refresh (the proxy answers with it).
  */
 @RestController
 @Profile("web")
@@ -63,6 +64,10 @@ class GateController {
     if (!DatasetAuthorities.names(auth).contains(dataset)) return status(false);
     var login = auth.getPrincipal() instanceof OAuth2User user ? user.getAttribute("login") : null;
     if (!(login instanceof String email) || email.isBlank()) return status(false);
+    if (GateRefusals.refused(
+        request.getHeader("X-Forwarded-Method"), request.getHeader("X-Forwarded-Uri"))) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
     instances.markUsed(dataset);
     if (!instances.ready(dataset)) {
       return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
