@@ -1,0 +1,36 @@
+# What every dataset's Label Studio shares.
+#
+# The gate (docs/spikes/k3s.md): its answer sets both headers, the client's are dropped. The proxy
+# holds no secret: the gate sends the instance's.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gate
+spec:
+  forwardAuth:
+    address: http://web.vidstream.svc.cluster.local:8080/internal/gate
+    authResponseHeaders: [X-Vidstream-User, X-Vidstream-Gate]
+---
+# Outbound: DNS, its database, the web node (webhooks) and Garage (clips); nothing else.
+# label-studio/ssrf.env allows the same inside Label Studio.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: label-studio-egress
+spec:
+  podSelector:
+    matchLabels: {app: label-studio}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{protocol: TCP, port: 5432}]
+    - to: [{podSelector: {matchLabels: {app: web}}}]
+      ports: [{protocol: TCP, port: 8080}]
+    - to: [{podSelector: {matchLabels: {app: garage}}}]
+      ports: [{protocol: TCP, port: 3900}]

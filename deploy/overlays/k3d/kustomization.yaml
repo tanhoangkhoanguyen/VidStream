@@ -1,0 +1,33 @@
+# VidStream on a local k3d cluster at https://vidstream.localhost: run up.sh (README.md). up.sh
+# writes .env (if missing), derived.env and truststore.p12, all git-ignored.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vidstream
+resources:
+  - ../../base
+  - cluster-issuer.yaml
+  - worker.yaml
+components:
+  - ../../components/hosts
+images:
+  - {name: vidstream, newTag: dev}
+configMapGenerator:
+  - name: vidstream-config
+    literals:
+      - VIDSTREAM_DOMAIN=vidstream.localhost
+      - S3_HOST=s3.vidstream.localhost
+      - LABEL_STUDIO_IMAGE=vidstream-label-studio:1.23.2
+secretGenerator:
+  - name: vidstream-secrets
+    envs: [.env, derived.env]
+  - name: worker-truststore
+    files: [truststore.p12]
+patches:
+  # The in-cluster worker's token (worker.yaml).
+  - target: {kind: Deployment, name: web}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: VIDSTREAM_DISPATCH_WORKERS_K3D
+          valueFrom: {secretKeyRef: {name: vidstream-secrets, key: WORKER_TOKEN_SHA256}}

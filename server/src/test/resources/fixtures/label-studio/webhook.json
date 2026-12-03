@@ -1,0 +1,19 @@
+{
+ "id": 1,
+ "organization": 1,
+ "project": 1,
+ "url": "http://hooks.internal:8080/internal/webhooks/label-studio/music-2026",
+ "send_payload": true,
+ "send_for_all_actions": false,
+ "headers": {
+  "X-Vidstream-Secret": "s"
+ },
+ "is_active": true,
+ "actions": [
+  "ANNOTATIONS_DELETED",
+  "ANNOTATION_UPDATED",
+  "ANNOTATION_CREATED"
+ ],
+ "created_at": "2026-11-26T19:46:32.136210Z",
+ "updated_at": "2026-11-26T19:46:32.136229Z"
+}

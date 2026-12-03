@@ -1,0 +1,18 @@
+# From the overlay's ClusterIssuer "vidstream"; names are placeholders (../../components/hosts).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vidstream
+spec:
+  secretName: vidstream-tls
+  dnsNames: [vidstream.example]
+  issuerRef: {kind: ClusterIssuer, name: vidstream}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: s3
+spec:
+  secretName: s3-tls
+  dnsNames: [s3.vidstream.example]
+  issuerRef: {kind: ClusterIssuer, name: vidstream}

@@ -1,0 +1,11 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: vidstream
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef: {name: vidstream-letsencrypt}
+    solvers:
+      - http01:
+          ingress: {ingressClassName: traefik}

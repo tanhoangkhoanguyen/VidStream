@@ -12,6 +12,8 @@ import software.amazon.awssdk.core.sync.RequestBody;
 /** A single Garage node, as in docs/spikes/clip-storage.md. */
 public final class GarageContainer extends GenericContainer<GarageContainer> {
 
+  public static final String ADMIN_TOKEN = "test-admin-token";
+
   private static final String CONFIG =
       """
       metadata_dir = "/var/lib/garage/meta"
@@ -25,13 +27,17 @@ public final class GarageContainer extends GenericContainer<GarageContainer> {
       [s3_api]
       s3_region = "garage"
       api_bind_addr = "[::]:3900"
+
+      [admin]
+      api_bind_addr = "[::]:3903"
+      admin_token = "%s"
       """
-          .formatted("0".repeat(64));
+          .formatted("0".repeat(64), ADMIN_TOKEN);
 
   public GarageContainer() {
     super("dxflrs/garage:v2.5.0");
     withCopyToContainer(Transferable.of(CONFIG), "/etc/garage.toml");
-    withExposedPorts(3900);
+    withExposedPorts(3900, 3903);
     waitingFor(Wait.forLogMessage(".*S3 API server listening.*", 1));
   }
 
@@ -39,6 +45,10 @@ public final class GarageContainer extends GenericContainer<GarageContainer> {
 
   public URI endpoint() {
     return URI.create("http://" + getHost() + ":" + getMappedPort(3900));
+  }
+
+  public URI adminEndpoint() {
+    return URI.create("http://" + getHost() + ":" + getMappedPort(3903));
   }
 
   /** Lays out the node, then creates the buckets and one key that reads and writes them. */
@@ -59,7 +69,9 @@ public final class GarageContainer extends GenericContainer<GarageContainer> {
             "garage",
             field(key, "Key ID"),
             field(key, "Secret key"),
-            DataSize.ofGigabytes(1));
+            DataSize.ofGigabytes(1),
+            adminEndpoint(),
+            ADMIN_TOKEN);
     return props;
   }
 

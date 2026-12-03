@@ -12,6 +12,7 @@ import io.github.tanhoangkhoanguyen.vidstream.video.ChunkExecutor.Work;
 import io.github.tanhoangkhoanguyen.vidstream.worker.JobSource.Blob;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -35,16 +36,24 @@ class ChunkJob implements JobType<Work, List<Blob>> {
   private final JdbcTemplate jdbc;
   private final DownloadUrls urls;
   private final ClipStore store;
+  private final ApplicationEventPublisher events;
 
   @Autowired
-  ChunkJob(JdbcTemplate jdbc, MemberTokens members, BoxClient box, ClipStore store) {
-    this(jdbc, DownloadUrls.box(members, box), store);
+  ChunkJob(
+      JdbcTemplate jdbc,
+      MemberTokens members,
+      BoxClient box,
+      ClipStore store,
+      ApplicationEventPublisher events) {
+    this(jdbc, DownloadUrls.box(members, box), store, events);
   }
 
-  ChunkJob(JdbcTemplate jdbc, DownloadUrls urls, ClipStore store) {
+  ChunkJob(
+      JdbcTemplate jdbc, DownloadUrls urls, ClipStore store, ApplicationEventPublisher events) {
     this.jdbc = jdbc;
     this.urls = urls;
     this.store = store;
+    this.events = events;
   }
 
   @Override
@@ -124,5 +133,6 @@ class ChunkJob implements JobType<Work, List<Blob>> {
             + " FROM clips WHERE video_id = ?",
         video);
     jdbc.update("UPDATE videos SET status = 'CLIPPED' WHERE id = ?", video);
+    events.publishEvent(new VideoClipped(video));
   }
 }

@@ -6,10 +6,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
+import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.net.URI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,12 +28,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** The whole sign-in against WireMock as Box: OAuth2 code flow, user row, membership, gate. */
-@SpringBootTest(
-    properties = {"vidstream.role=web", "vidstream.datasets-file=classpath:datasets.yml"})
+@SpringBootTest(properties = "vidstream.role=web")
 @AutoConfigureMockMvc
 @Import(PostgresTestConfig.class)
 class SignInIT {
@@ -58,6 +62,10 @@ class SignInIT {
   }
 
   @Autowired MockMvcTester mvc;
+  // No Garage here: GarageAdminIT sets one up.
+  @MockitoBean GarageAdmin garage;
+  // No cluster here: OperatorIT applies Datasets on k3s.
+  @MockitoBean Instances instances;
   @Autowired JdbcClient jdbc;
 
   @BeforeEach
@@ -101,6 +109,7 @@ class SignInIT {
 
   @Test
   void signInStoresUserAndMembershipAndOpensTheGate() {
+    given(instances.ready(any())).willReturn(true);
     var session = new MockHttpSession();
     signIn(session);
 
@@ -116,6 +125,11 @@ class SignInIT {
         .containsExactly("a");
     assertThat(gate("a", session)).hasStatus(HttpStatus.OK);
     assertThat(gate("b", session)).hasStatus(HttpStatus.UNAUTHORIZED);
+    assertThat(
+            gate("a", session)
+                .header("X-Forwarded-Method", "DELETE")
+                .header("X-Forwarded-Uri", "/api/projects/1/"))
+        .hasStatus(HttpStatus.FORBIDDEN);
   }
 
   @Test

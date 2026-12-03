@@ -1,0 +1,40 @@
+# Box for the smoke test: WireMock answers the OAuth and API calls (mappings.json) and serves
+# video.mp4 as Box's download link would, with Range requests.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: box
+spec:
+  selector:
+    matchLabels: {app: box}
+  template:
+    metadata:
+      labels: {app: box}
+    spec:
+      containers:
+        - name: wiremock
+          image: wiremock/wiremock:3.13.2
+          args: [--port, "8080", --disable-banner]
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /__admin/health, port: 8080}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: mappings, mountPath: /home/wiremock/mappings}
+            # By subPath: WireMock serves no symlinks, and a ConfigMap's files are ones.
+            - {name: files, mountPath: /home/wiremock/__files/video.mp4, subPath: video.mp4}
+      volumes:
+        - name: mappings
+          configMap: {name: box-mappings}
+        - name: files
+          configMap: {name: box-files}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: box
+spec:
+  selector: {app: box}
+  ports: [{port: 8080}]

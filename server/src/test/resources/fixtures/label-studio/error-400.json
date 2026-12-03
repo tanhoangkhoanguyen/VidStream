@@ -1,0 +1,7 @@
+{
+ "id": "99bca234-053a-4a56-8fbd-33cea50078dd",
+ "status_code": 400,
+ "version": "1.23.0",
+ "detail": "Couldn't find end of Start Tag Broken line 1, line 1, column 14 (<string>, line 1)",
+ "exc_info": null
+}

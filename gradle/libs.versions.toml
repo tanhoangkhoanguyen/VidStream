@@ -1,32 +1,50 @@
 [versions]
 spring-boot = "4.1.2"
+# Boot's protobuf-java: a protoc newer than the runtime fails at class load.
+protoc = "4.36.2"
 google-java-format = "2.0.0"
 aws-sdk = "2.57.9"
+# The dataset operator (docs/spikes/k3s.md); JOSDK 5.7 is built on fabric8 8.0.
+josdk = "5.7.0"
+fabric8 = "8.0.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
 spring-boot-starter-thymeleaf = { module = "org.springframework.boot:spring-boot-starter-thymeleaf" }
-jackson-dataformat-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" }
 micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
 spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-starter-grpc-client = { module = "org.springframework.boot:spring-boot-starter-grpc-client" }
+spring-boot-starter-grpc-server = { module = "org.springframework.boot:spring-boot-starter-grpc-server" }
+grpc-inprocess = { module = "io.grpc:grpc-inprocess" }
+spring-boot-grpc-test = { module = "org.springframework.boot:spring-boot-grpc-test" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
+protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protoc" }
+grpc-protoc-plugin = { module = "io.grpc:protoc-gen-grpc-java" }
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 aws-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }
 aws-s3 = { module = "software.amazon.awssdk:s3" }
 aws-url-connection-client = { module = "software.amazon.awssdk:url-connection-client" }
+josdk = { module = "io.javaoperatorsdk:operator-framework", version.ref = "josdk" }
+fabric8-httpclient-jdk = { module = "io.fabric8:kubernetes-httpclient-jdk", version.ref = "fabric8" }
+fabric8-crd-generator = { module = "io.fabric8:crd-generator-api-v2", version.ref = "fabric8" }
 spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
 spring-boot-starter-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
 spring-boot-starter-jdbc-test = { module = "org.springframework.boot:spring-boot-starter-jdbc-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-k3s = { module = "org.testcontainers:testcontainers-k3s" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version = "3.13.2" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version = "1.5.1" }
 awaitility = { module = "org.awaitility:awaitility" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+assertj-core = { module = "org.assertj:assertj-core" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

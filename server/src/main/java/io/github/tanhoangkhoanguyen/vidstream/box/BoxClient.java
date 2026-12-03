@@ -1,6 +1,7 @@
 package io.github.tanhoangkhoanguyen.vidstream.box;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.github.tanhoangkhoanguyen.vidstream.http.Http;
 import java.net.URI;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -35,7 +36,7 @@ public class BoxClient {
     this.http =
         builder
             .baseUrl(props.apiUrl())
-            .requestFactory(BoxHttp.requestFactory())
+            .requestFactory(Http.requestFactory())
             .requestInterceptor(new BoxRetry(sleeper))
             .build();
   }

@@ -7,12 +7,29 @@
 </head>
 <body>
 <h1>VidStream</h1>
+<p th:if="${notice}" th:text="${notice}">notice</p>
 <ul th:unless="${datasets.isEmpty()}">
   <li th:each="d : ${datasets}"><a th:href="@{/datasets/{name}(name=${d})}" th:text="${d}">dataset</a></li>
 </ul>
 <p th:if="${datasets.isEmpty()}">
-  Your Box account cannot read any dataset folder. Ask for access in Box, then sign in again.
+  No datasets yet: create one for a Box folder you can read, or ask for access to a dataset's
+  folder in Box, then sign in again.
 </p>
+<h2>New dataset</h2>
+<!--/* Default clip settings (DatasetSpec.withDefaults). th:action adds the CSRF token. */-->
+<form th:action="@{/datasets}" method="post">
+  <p>
+    <label>Name <input name="name" required maxlength="60"
+                       pattern="[a-z0-9]([a-z0-9\-]{0,58}[a-z0-9])?"></label>
+    a-z, 0-9 and -; Label Studio runs at <i>name</i>.<span th:text="${domain}">domain</span>
+  </p>
+  <p>
+    <label>Box folder ID <input name="boxFolderId" required inputmode="numeric"
+                                pattern="[1-9][0-9]*"></label>
+    the number after /folder/ in the folder's Box link
+  </p>
+  <button type="submit">Create dataset</button>
+</form>
 <!--/* th:action adds the CSRF token. */-->
 <form th:action="@{/logout}" method="post">
   <button type="submit">Sign out</button>

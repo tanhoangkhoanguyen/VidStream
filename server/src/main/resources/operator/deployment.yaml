@@ -1,0 +1,64 @@
+# A dataset's Label Studio. ${…}: Manifest fills them in.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${name}
+  labels: &labels {app: label-studio, dataset: ${dataset}}
+spec:
+  selector:
+    matchLabels: *labels
+  # One pod at a time on the volume.
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      initContainers:
+        - name: migrate
+          image: ${image}
+          # args, not command: command would replace the image's entrypoint.
+          args: [label-studio-migrate]
+          envFrom: &env-from
+            - configMapRef: {name: ls-ssrf}
+            - secretRef: {name: ${name}}
+          env: &env
+            - {name: DJANGO_DB, value: default}
+            - {name: POSTGRE_HOST, value: postgres}
+            - {name: POSTGRE_PORT, value: "5432"}
+            - {name: POSTGRE_NAME, value: ${name}}
+            - {name: POSTGRE_USER, value: ${name}}
+            - {name: LABEL_STUDIO_HOST, value: "https://${dataset}.${domain}"}
+            - {name: LABEL_STUDIO_DISABLE_SIGNUP_WITHOUT_LINK, value: "true"}
+            # The web node's admin (docs/spikes/label-studio/sso.md); its token is in the Secret.
+            - {name: LABEL_STUDIO_USERNAME, value: admin@vidstream.internal}
+            - {name: LABEL_STUDIO_ENABLE_LEGACY_API_TOKEN, value: "true"}
+            # No bundled nginx: uwsgi serves static and clip files (Range) itself.
+            - {name: USE_NGINX_FOR_UPLOADS, value: "false"}
+            - {name: UWSGI_PROCESSES, value: "2"}
+            # An abandoned task goes back to the queue after 1 h, not 24 h (spikes/label-studio/distribution.md).
+            - {name: TASK_LOCK_TTL, value: "3600"}
+            # Nothing goes to Heartex: error reports (from browsers too), analytics, version checks.
+            - {name: SENTRY_DSN, value: ""}
+            - {name: FRONTEND_SENTRY_DSN, value: ""}
+            - {name: COLLECT_ANALYTICS, value: "false"}
+            - {name: LATEST_VERSION_CHECK, value: "false"}
+      containers:
+        - name: label-studio
+          image: ${image}
+          args: [label-studio-uwsgi]
+          envFrom: *env-from
+          env: *env
+          ports:
+            - {name: http, containerPort: 8000}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /label-studio/data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: ${name}}

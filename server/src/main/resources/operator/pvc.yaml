@@ -1,0 +1,10 @@
+# A dataset's Label Studio files. Kept when the Dataset is deleted.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ${name}
+  labels: {app: label-studio, dataset: ${dataset}}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}

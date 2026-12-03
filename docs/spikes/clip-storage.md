@@ -16,7 +16,7 @@ Goal (#152): Label Studio serves clips from a self-hosted S3 store, so workers u
 | Topic | Result |
 |---|---|
 | Custom endpoint | `s3_endpoint`, `region_name`, keys; path style works. |
-| SSRF guard | Endpoint on a private IP → 403 "URL resolves to a reserved network address". Works when Garage sits on the carved-out `hooks` subnet (`192.168.250.0/29`, [ssrf.env](../../deploy/label-studio/ssrf.env)) under an alias with a dot (`s3.internal`). |
+| SSRF guard | Endpoint on a private IP → 403 "URL resolves to a reserved network address". Works when Garage sits on the carved-out `hooks` subnet (`192.168.250.0/29`, `ssrf.env`; on k3s: [ssrf.env](../../deploy/base/label-studio/ssrf.env)) under an alias with a dot (`s3.internal`). |
 | Tasks | Imported with `"video": "s3://<bucket>/<key>"`; the storage only resolves them (no sync needed). |
 | `presign: true` | `/tasks/{id}/resolve/` → 303 to a presigned URL on the **endpoint host** (`s3.internal:3900`), `X-Amz-Expires=900` (`presign_ttl` 15 min). The presigned URL serves Range (206). A browser cannot reach an internal host: this mode needs Garage public. |
 | `presign: false` (proxy) | Label Studio streams the object: 200 full, `Range` → 206 with `Content-Range`. Anonymous → 401. Garage stays private. |

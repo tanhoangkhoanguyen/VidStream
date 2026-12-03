@@ -1,0 +1,99 @@
+// How workers take jobs and report on them (docs/spikes/grpc.md).
+syntax = "proto3";
+
+package vidstream.worker.v1;
+
+option java_multiple_files = true;
+option java_package = "io.github.tanhoangkhoanguyen.vidstream.proto.worker.v1";
+
+// Every call carries "authorization: Bearer <worker token>"; a worker is that token's name plus
+// the slot it names in Claim. A report on a lease that is lost or another token's fails
+// FAILED_PRECONDITION: the worker drops the job.
+service Jobs {
+  // Waits, with no deadline, until a job of these types is claimed for the slot, sends it and
+  // ends. A free slot opens the next Claim.
+  rpc Claim(ClaimRequest) returns (stream Assignment);
+
+  // Keeps the lease.
+  rpc Heartbeat(Lease) returns (Done);
+
+  // Presigned PUTs for the files the job made, in the order given.
+  rpc Uploads(UploadsRequest) returns (UploadsReply);
+
+  // Commits the result with the job, only while the lease is held.
+  rpc Complete(CompleteRequest) returns (Done);
+
+  // Retried later, or failed on the last attempt.
+  rpc Fail(FailRequest) returns (Done);
+
+  // Given back without counting the attempt.
+  rpc Release(ReleaseRequest) returns (Done);
+}
+
+// A report was taken.
+message Done {}
+
+enum JobType {
+  JOB_TYPE_UNSPECIFIED = 0;
+  PROBE = 1;
+  CHUNK = 2;
+  MERGE = 3;
+  RETENTION = 4;
+}
+
+message ClaimRequest {
+  string slot = 1;
+  repeated JobType types = 2;
+}
+
+message Lease {
+  int64 job_id = 1;
+  int32 lease_version = 2;
+}
+
+message Assignment {
+  Lease lease = 1;
+  JobType type = 2;
+  int64 dataset_id = 3;
+  optional int64 video_id = 4;
+  // The job type's work, JSON: its executor's to read.
+  string work_json = 5;
+}
+
+// A file the job made, by its index in the job.
+message Blob {
+  int32 index = 1;
+  int64 size = 2;
+  string sha256_hex = 3;
+}
+
+message UploadsRequest {
+  Lease lease = 1;
+  repeated Blob blobs = 2;
+}
+
+// Send exactly these headers with exactly the signed bytes.
+message Upload {
+  string url = 1;
+  map<string, string> headers = 2;
+}
+
+message UploadsReply {
+  repeated Upload uploads = 1;
+}
+
+message CompleteRequest {
+  Lease lease = 1;
+  // The job type's result, JSON.
+  string result_json = 2;
+}
+
+message FailRequest {
+  Lease lease = 1;
+  string error = 2;
+}
+
+message ReleaseRequest {
+  Lease lease = 1;
+  int64 delay_ms = 2;
+}

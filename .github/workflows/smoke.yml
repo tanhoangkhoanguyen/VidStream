@@ -1,0 +1,49 @@
+name: Smoke
+
+# The whole flow on k3d with a fake Box (deploy/overlays/smoke): too slow for every PR.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # up.sh's tools besides Docker, kubectl, OpenSSL and the JDK, which the runner has.
+      - name: Install k3d and mkcert
+        run: |
+          curl -fsSLo k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d" | sha256sum -c
+          sudo install k3d /usr/local/bin/k3d && rm k3d
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends mkcert
+          mkcert -install
+      - run: deploy/overlays/k3d/up.sh smoke
+      - run: ./gradlew :server:smokeTest
+      - if: failure()
+        name: Cluster state
+        run: |
+          kc() { kubectl --context k3d-vidstream -n vidstream "$@"; }
+          kc get pods,datasets
+          for d in web worker operator box; do echo "== $d"; kc logs "deploy/$d" --tail=200; done
+          echo "== label-studio"; kc logs -l app=label-studio --tail=100 --prefix
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-reports
+          path: server/build/reports/tests/smokeTest/
+          retention-days: 7

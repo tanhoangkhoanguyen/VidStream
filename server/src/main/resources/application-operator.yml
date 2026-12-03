@@ -1,0 +1,14 @@
+# The dataset operator (#170): Kubernetes calls only; actuator on the management port.
+server:
+  port: -1
+spring:
+  grpc:
+    server:
+      enabled: false
+  # Postgres as its superuser, to make each instance's database: not VidStream's, no migrations.
+  datasource:
+    hikari:
+      maximum-pool-size: 2
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration

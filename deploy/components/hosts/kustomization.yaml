@@ -1,0 +1,22 @@
+# Sets each route's host (the text between its first backticks) and certificate's name from the
+# overlay's vidstream-config.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+replacements:
+  - source: {kind: ConfigMap, name: vidstream-config, fieldPath: data.VIDSTREAM_DOMAIN}
+    targets:
+      - select: {kind: IngressRoute, name: vidstream}
+        fieldPaths: [spec.routes.*.match]
+        options: {delimiter: "`", index: 1}
+      - select: {kind: IngressRoute, name: vidstream-http}
+        fieldPaths: [spec.routes.*.match]
+        options: {delimiter: "`", index: 1}
+      - select: {kind: Certificate, name: vidstream}
+        fieldPaths: [spec.dnsNames.0]
+  - source: {kind: ConfigMap, name: vidstream-config, fieldPath: data.S3_HOST}
+    targets:
+      - select: {kind: IngressRoute, name: s3}
+        fieldPaths: [spec.routes.*.match]
+        options: {delimiter: "`", index: 1}
+      - select: {kind: Certificate, name: s3}
+        fieldPaths: [spec.dnsNames.0]

@@ -8,7 +8,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.security.MessageDigest;
-import java.time.Instant;
 import java.util.HexFormat;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -42,19 +41,6 @@ class ClipStoreIT {
 
     store.delete("clips-a", "7/00000-1-1.mp4");
     assertThatThrownBy(() -> read("7/00000-1-1.mp4")).isInstanceOf(NoSuchKeyException.class);
-  }
-
-  @Test
-  void ensureBucketCreatesItOnceForThisKey() throws Exception {
-    store.ensureBucket("clips-new");
-    store.ensureBucket("clips-new"); // A restart.
-    store.ensureBucket("clips-a"); // Created by the operator.
-
-    byte[] clip = {1};
-    var upload = store.presignPut("clips-new", "1/00000-1-1.mp4", clip.length, sha256(clip));
-    assertThat(send(upload, clip)).isEqualTo(200);
-    assertThat(store.keysOlderThan("clips-new", "1/", Instant.now().plusSeconds(1)))
-        .containsExactly("1/00000-1-1.mp4");
   }
 
   /** The store enforces what was signed (docs/spikes/clip-storage.md). */

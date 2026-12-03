@@ -1,0 +1,100 @@
+# The web node: pages, the gate, webhooks, and workers' jobs over gRPC. The overlay sets the image
+# (vidstream) and the vidstream-config ConfigMap (VIDSTREAM_DOMAIN, S3_HOST).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      serviceAccountName: web
+      containers:
+        - name: web
+          image: vidstream
+          env:
+            - {name: VIDSTREAM_ROLE, value: web}
+            - {name: JAVA_TOOL_OPTIONS, value: -XX:MaxRAMPercentage=75}
+            - name: VIDSTREAM_DOMAIN
+              valueFrom: {configMapKeyRef: {name: vidstream-config, key: VIDSTREAM_DOMAIN}}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres:5432/vidstream"}
+            - {name: SPRING_DATASOURCE_USERNAME, value: vidstream}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: VIDSTREAM_DB_PASSWORD}}
+            - name: VIDSTREAM_TOKENKEY
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: VIDSTREAM_TOKEN_KEY}}
+            - name: BOX_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: BOX_CLIENT_ID}}
+            - name: BOX_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: BOX_CLIENT_SECRET}}
+            - name: VIDSTREAM_LABELSTUDIO_KEY
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: VIDSTREAM_LABELSTUDIO_KEY}}
+            - {name: VIDSTREAM_S3_ENDPOINT, value: "http://garage:3900"}
+            # Where workers upload: Traefik passes only presigned PUTs to Garage.
+            - name: S3_HOST
+              valueFrom: {configMapKeyRef: {name: vidstream-config, key: S3_HOST}}
+            - {name: VIDSTREAM_S3_PUBLICENDPOINT, value: "https://$(S3_HOST)"}
+            - name: VIDSTREAM_S3_ACCESSKEY
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: GARAGE_KEY_ID}}
+            - name: VIDSTREAM_S3_SECRETKEY
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: GARAGE_SECRET_KEY}}
+            - {name: VIDSTREAM_S3_ADMINENDPOINT, value: "http://garage:3903"}
+            - name: VIDSTREAM_S3_ADMINTOKEN
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: GARAGE_ADMIN_TOKEN}}
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: grpc, containerPort: 9090}
+            - {name: management, containerPort: 8081}
+          # Spring Boot serves these groups when it runs on Kubernetes.
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: management}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {memory: 1Gi}
+---
+# A fixed address in k3s's Service range, carved out of Label Studio's SSRF list
+# (label-studio/ssrf.env): webhooks reach the web node, nothing else private.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  clusterIP: 10.43.250.2
+  selector: {app: web}
+  ports:
+    - {name: http, port: 8080}
+    - {name: grpc, port: 9090}
+---
+# It asks the operator for each dataset's Label Studio (a Dataset, applied server-side), and
+# watches whether each is ready.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: web
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: web
+rules:
+  - apiGroups: [vidstream.tanhoangkhoanguyen.github.io]
+    resources: [datasets]
+    verbs: [list, watch, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: web
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: web}
+subjects:
+  - {kind: ServiceAccount, name: web}

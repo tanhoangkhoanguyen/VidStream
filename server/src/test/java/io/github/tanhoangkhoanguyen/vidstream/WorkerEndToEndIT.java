@@ -11,11 +11,12 @@ import static org.mockito.BDDMockito.given;
 
 import io.github.tanhoangkhoanguyen.vidstream.auth.MemberTokens;
 import io.github.tanhoangkhoanguyen.vidstream.box.BoxClient;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
 import io.github.tanhoangkhoanguyen.vidstream.media.TestMedia;
 import io.github.tanhoangkhoanguyen.vidstream.queue.JobQueue.Type;
 import io.github.tanhoangkhoanguyen.vidstream.queue.StaleLeaseException;
 import io.github.tanhoangkhoanguyen.vidstream.storage.GarageContainer;
-import io.github.tanhoangkhoanguyen.vidstream.worker.HttpJobSource;
+import io.github.tanhoangkhoanguyen.vidstream.worker.GrpcJobSource;
 import io.github.tanhoangkhoanguyen.vidstream.worker.JobSource.Blob;
 import java.lang.management.ManagementFactory;
 import java.net.URI;
@@ -40,16 +41,15 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.grpc.test.autoconfigure.LocalGrpcServerPort;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.web.client.HttpClientErrorException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -61,7 +61,6 @@ import tools.jackson.databind.json.JsonMapper;
     webEnvironment = WebEnvironment.RANDOM_PORT,
     properties = {
       "vidstream.role=web",
-      "vidstream.datasets-file=classpath:datasets.yml",
       "management.server.port=0",
       "vidstream.dispatch.claim-wait=PT2S",
       "vidstream.dispatch.workers.e2e=" + WorkerEndToEndIT.TOKEN_SHA256
@@ -77,10 +76,12 @@ class WorkerEndToEndIT {
   @TempDir static Path dir;
   static TestMedia media;
 
-  @LocalServerPort int port;
+  @LocalGrpcServerPort int grpcPort;
   @Autowired JdbcClient jdbc;
   @MockitoBean MemberTokens members;
   @MockitoBean BoxClient box;
+  // No cluster here: OperatorIT applies Datasets on k3s.
+  @MockitoBean Instances instances;
   URI server;
   long user;
   long dataset;
@@ -92,6 +93,8 @@ class WorkerEndToEndIT {
     registry.add("vidstream.s3.endpoint", () -> s3.endpoint().toString());
     registry.add("vidstream.s3.access-key", s3::accessKey);
     registry.add("vidstream.s3.secret-key", s3::secretKey);
+    registry.add("vidstream.s3.admin-endpoint", () -> s3.adminEndpoint().toString());
+    registry.add("vidstream.s3.admin-token", s3::adminToken);
   }
 
   @BeforeAll
@@ -110,7 +113,7 @@ class WorkerEndToEndIT {
     given(members.call(anyLong(), any()))
         .willAnswer(call -> call.<Function<String, ?>>getArgument(1).apply("box-token"));
     given(box.downloadUrl("box-token", "video.mp4")).willReturn(media.url("video.mp4"));
-    server = URI.create("http://localhost:" + port);
+    server = URI.create("http://localhost:" + grpcPort);
     user =
         insert(
             "INSERT INTO users (box_user_id, login, refresh_token_enc)"
@@ -147,9 +150,11 @@ class WorkerEndToEndIT {
     }
 
     assertClipsStored(video);
-    // Over a real server, an unknown token is refused, not sent to sign-in.
-    assertThatThrownBy(() -> new HttpJobSource(server, "unknown").claim("s", Set.of(Type.PROBE)))
-        .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+    // Over a real server, an unknown token is refused.
+    try (var stranger = new GrpcJobSource(server, "unknown")) {
+      assertThatThrownBy(() -> stranger.claim("s", Set.of(Type.PROBE)))
+          .hasMessageContaining("UNAUTHENTICATED");
+    }
   }
 
   /** As if its machine were killed: no release, no report; only the lease ends its claim. */
@@ -170,9 +175,11 @@ class WorkerEndToEndIT {
         .update();
 
     // The killed worker claimed a chunk and uploaded one of its clips.
-    var killed = new HttpJobSource(server, TOKEN);
-    var job = killed.claim("killed", Set.of(Type.CHUNK)).orElseThrow().job();
-    int clip = new JsonMapper().readTree(job.payload()).get("first").asInt();
+    @SuppressWarnings("resource") // Killed: never closed.
+    var killed = new GrpcJobSource(server, TOKEN);
+    var claimed = killed.claim("killed", Set.of(Type.CHUNK)).orElseThrow();
+    var job = claimed.job();
+    int clip = claimed.work().get("clips").get(0).get("index").asInt();
     byte[] partial = new byte[1000];
     var upload =
         killed.uploads(job, List.of(new Blob(clip, partial.length, sha256(partial)))).getFirst();

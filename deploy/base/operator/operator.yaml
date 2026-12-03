@@ -1,0 +1,86 @@
+# The dataset operator (#170): a Label Studio per Dataset, in this namespace. The overlay sets the
+# image (vidstream) and vidstream-config (VIDSTREAM_DOMAIN, LABEL_STUDIO_IMAGE).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: operator
+rules:
+  - apiGroups: [vidstream.tanhoangkhoanguyen.github.io]
+    resources: [datasets]
+    verbs: [get, list, watch]
+  - apiGroups: [vidstream.tanhoangkhoanguyen.github.io]
+    resources: [datasets/status]
+    verbs: [patch]
+  # What it makes per dataset. Removal is Kubernetes' (owner references).
+  - apiGroups: [""]
+    resources: [secrets, persistentvolumeclaims, services]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [traefik.io]
+    resources: [ingressroutes]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, list, watch, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: operator
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: operator}
+subjects:
+  - {kind: ServiceAccount, name: operator}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: operator
+spec:
+  selector:
+    matchLabels: {app: operator}
+  # One at a time: two would both make the same database.
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels: {app: operator}
+    spec:
+      serviceAccountName: operator
+      containers:
+        - name: operator
+          image: vidstream
+          env:
+            - {name: VIDSTREAM_ROLE, value: operator}
+            - {name: JAVA_TOOL_OPTIONS, value: -XX:MaxRAMPercentage=75}
+            - name: VIDSTREAM_DOMAIN
+              valueFrom: {configMapKeyRef: {name: vidstream-config, key: VIDSTREAM_DOMAIN}}
+            - name: VIDSTREAM_LABELSTUDIO_IMAGE
+              valueFrom: {configMapKeyRef: {name: vidstream-config, key: LABEL_STUDIO_IMAGE}}
+            - name: VIDSTREAM_LABELSTUDIO_KEY
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: VIDSTREAM_LABELSTUDIO_KEY}}
+            # The superuser: it makes each instance's database and role.
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres:5432/postgres"}
+            - {name: SPRING_DATASOURCE_USERNAME, value: postgres}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: vidstream-secrets, key: POSTGRES_PASSWORD}}
+          ports:
+            - {name: management, containerPort: 8081}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: management}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}

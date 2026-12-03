@@ -2,7 +2,13 @@
 vidstream:
   domain: vidstream.test
   token-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  label-studio:
+    key: test-label-studio-key-0123456789abcdef
 spring:
+  # Contexts of several tests are alive at once.
+  grpc:
+    server:
+      port: 0
   security:
     oauth2:
       client:

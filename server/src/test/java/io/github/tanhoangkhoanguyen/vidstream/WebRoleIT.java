@@ -1,10 +1,20 @@
 package io.github.tanhoangkhoanguyen.vidstream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 
 import io.github.tanhoangkhoanguyen.vidstream.auth.DatasetAuthorities;
+import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetCreation;
+import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
+import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
+import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,30 +26,29 @@ import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
-    properties = {
-      "vidstream.role=web",
-      "vidstream.datasets-file=classpath:datasets.yml",
-      "management.server.port=0",
-      // SHA-256 of WORKER_TOKEN.
-      "vidstream.dispatch.workers.it=" + WebRoleIT.WORKER_TOKEN_SHA256
-    })
+    properties = {"vidstream.role=web", "management.server.port=0"})
 @AutoConfigureMockMvc
 @Import(PostgresTestConfig.class)
 class WebRoleIT {
 
-  static final String WORKER_TOKEN = "it-token";
-  static final String WORKER_TOKEN_SHA256 =
-      "84dcd0c27ed5eda0c2e244d7ab7a586683f785378586e248f52222b76b79a4ae";
-
   @Autowired MockMvcTester mvc;
+  @Autowired InstanceSecrets secrets;
+
+  // Its Box and bucket calls are DatasetCreationIT's.
+  @MockitoBean DatasetCreation creation;
+  // No Garage here: GarageAdminIT sets one up.
+  @MockitoBean GarageAdmin garage;
+  // No cluster here: OperatorIT applies Datasets on k3s.
+  @MockitoBean Instances instances;
 
   @LocalServerPort int port;
 
@@ -124,14 +133,36 @@ class WebRoleIT {
     return mvc.get().uri("https://" + host + "/internal/gate");
   }
 
+  final RequestPostProcessor member =
+      oauth2Login()
+          .attributes(a -> a.put("login", "member@example.edu"))
+          .authorities(DatasetAuthorities.of("a"));
+
   @Test
   void gateLetsMembersIntoTheirDatasetsOnly() {
-    var member = oauth2Login().authorities(DatasetAuthorities.of("a"));
-    assertThat(gate("a.vidstream.test").with(member)).hasStatus(HttpStatus.OK);
+    given(instances.ready("a")).willReturn(true);
+    assertThat(gate("a.vidstream.test").with(member))
+        .hasStatus(HttpStatus.OK)
+        .hasHeader("X-Vidstream-User", "member@example.edu")
+        .hasHeader("X-Vidstream-Gate", secrets.gateSecret("a"));
     assertThat(gate("A.Vidstream.Test").with(member)).hasStatus(HttpStatus.OK);
     assertThat(gate("b.vidstream.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(gate("a.other.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(gate("vidstream.test").with(member)).hasStatus(HttpStatus.UNAUTHORIZED);
+    // No login: no one for Label Studio to sign in.
+    assertThat(gate("a.vidstream.test").with(oauth2Login().authorities(DatasetAuthorities.of("a"))))
+        .hasStatus(HttpStatus.UNAUTHORIZED);
+  }
+
+  @Test
+  void gateStartsAStoppedInstanceAndAsksForARefresh() {
+    assertThat(gate("a.vidstream.test").with(member))
+        .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+        .hasHeader("Retry-After", "120")
+        .doesNotContainHeader("X-Vidstream-Gate")
+        .bodyText()
+        .contains("Refresh this page");
+    then(instances).should().markUsed("a");
   }
 
   @Test
@@ -166,7 +197,53 @@ class WebRoleIT {
     assertThat(mvc.get().uri("/").with(oauth2Login()))
         .hasStatusOk()
         .bodyText()
-        .contains("cannot read any dataset folder");
+        .contains("No datasets yet", "action=\"/datasets\"");
+  }
+
+  MockMvcTester.MockMvcRequestBuilder create(String name, String boxFolderId) {
+    return mvc.post()
+        .uri("/datasets")
+        .param("name", name)
+        .param("boxFolderId", boxFolderId)
+        .with(oauth2Login())
+        .with(csrf());
+  }
+
+  @Test
+  void aCreatorEntersTheirNewDatasetWithoutSigningInAgain() {
+    var created = create(" new-set ", "42").exchange();
+    assertThat(created).hasStatus(HttpStatus.FOUND).hasRedirectedUrl("/datasets/new-set");
+    // oauth2Login()'s defaults: the user and access token.
+    then(creation)
+        .should()
+        .create(DatasetSpec.withDefaults("new-set", "42"), "user", "access-token");
+
+    var session = (MockHttpSession) created.getMvcResult().getRequest().getSession(false);
+    assertThat(mvc.get().uri("/datasets/new-set").session(session)).hasStatusOk();
+  }
+
+  @Test
+  void aRefusedDatasetGoesBackHomeWithTheReason() {
+    assertThat(create("Bad Name", "42"))
+        .hasRedirectedUrl("/")
+        .flash()
+        .hasEntrySatisfying("notice", n -> assertThat((String) n).contains("DNS label"));
+    then(creation).shouldHaveNoInteractions();
+
+    willThrow(DatasetRefusedException.class).given(creation).create(any(), any(), any());
+    assertThat(create("taken", "42")).hasRedirectedUrl("/").flash().containsKey("notice");
+  }
+
+  @Test
+  void creatingNeedsCsrf() {
+    assertThat(
+            mvc.post()
+                .uri("/datasets")
+                .param("name", "new-set")
+                .param("boxFolderId", "42")
+                .with(oauth2Login()))
+        .hasStatus(HttpStatus.FORBIDDEN);
+    then(creation).shouldHaveNoInteractions();
   }
 
   @Test
@@ -180,35 +257,5 @@ class WebRoleIT {
         .hasStatus(HttpStatus.FOUND)
         .cookies()
         .hasMaxAge("vs_session", Duration.ZERO);
-  }
-
-  MvcTestResult workerApi(String authorization) {
-    var request = mvc.post().uri("/api/worker/none");
-    if (authorization != null) request.header(HttpHeaders.AUTHORIZATION, authorization);
-    return request.exchange();
-  }
-
-  /** On a real server, unlike MockMvc, sendError dispatches to /error: still 401, not sign-in. */
-  @Test
-  void workerApiRejectsABadTokenOverHttp() {
-    client(port)
-        .post()
-        .uri("/api/worker/claim")
-        .header(HttpHeaders.AUTHORIZATION, "Bearer vsw_unknown")
-        .exchange()
-        .expectStatus()
-        .isUnauthorized();
-  }
-
-  @Test
-  void workerApiTakesOnlyAConfiguredWorkerToken() {
-    // Authenticated without a session or CSRF: past security, to a path that does not exist.
-    assertThat(workerApi("Bearer " + WORKER_TOKEN))
-        .hasStatus(HttpStatus.NOT_FOUND)
-        .doesNotContainHeader(HttpHeaders.SET_COOKIE);
-    assertThat(workerApi(null))
-        .hasStatus(HttpStatus.UNAUTHORIZED)
-        .containsHeader(HttpHeaders.WWW_AUTHENTICATE);
-    assertThat(workerApi("Bearer unknown")).hasStatus(HttpStatus.UNAUTHORIZED);
   }
 }

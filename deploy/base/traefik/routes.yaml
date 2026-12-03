@@ -1,0 +1,60 @@
+# The hosts here are placeholders: an overlay sets them from vidstream-config
+# (../../components/hosts).
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: vidstream
+spec:
+  entryPoints: [websecure]
+  routes:
+    # No route for /internal/*: Traefik answers 404 (docs/spikes/k3s.md).
+    - match: Host(`vidstream.example`) && !PathPrefix(`/internal/`)
+      kind: Rule
+      services:
+        - {name: web, port: 8080}
+    # Workers' jobs (docs/spikes/grpc.md). The longer rule wins.
+    - match: Host(`vidstream.example`) && PathPrefix(`/vidstream.worker.v1.Jobs/`)
+      kind: Rule
+      services:
+        - {name: web, port: 9090, scheme: h2c}
+  tls:
+    secretName: vidstream-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: vidstream-http
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`vidstream.example`)
+      kind: Rule
+      middlewares:
+        - name: https
+      services:
+        - {name: web, port: 8080}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: https
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+# Workers' clip uploads only (#153): a PUT presigned by the web node, for one object, with its
+# length and SHA-256. Anything else: 404. Host reaches Garage as is: the signature covers it.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: s3
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`s3.vidstream.example`) && Method(`PUT`) && QueryRegexp(`X-Amz-Signature`, `.+`)
+      kind: Rule
+      services:
+        - {name: garage, port: 3900}
+  tls:
+    secretName: s3-tls
