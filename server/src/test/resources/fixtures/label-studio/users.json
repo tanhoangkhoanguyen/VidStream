@@ -1,0 +1,40 @@
+[
+ {
+  "id": 1,
+  "first_name": "",
+  "last_name": "",
+  "username": "",
+  "email": "admin@vidstream.internal",
+  "last_activity": "2026-12-05T06:04:04.375656Z",
+  "custom_hotkeys": {},
+  "avatar": null,
+  "initials": "ad",
+  "phone": "",
+  "active_organization": 1,
+  "active_organization_meta": {
+   "title": "Label Studio",
+   "email": "admin@vidstream.internal"
+  },
+  "allow_newsletters": null,
+  "date_joined": "2026-12-05T06:04:04.375679Z"
+ },
+ {
+  "id": 2,
+  "first_name": "",
+  "last_name": "",
+  "username": "annotator@example.edu",
+  "email": "annotator@example.edu",
+  "last_activity": "2026-12-05T06:04:18.596636Z",
+  "custom_hotkeys": {},
+  "avatar": null,
+  "initials": "an",
+  "phone": "",
+  "active_organization": 1,
+  "active_organization_meta": {
+   "title": "Label Studio",
+   "email": "admin@vidstream.internal"
+  },
+  "allow_newsletters": null,
+  "date_joined": "2026-12-05T06:04:18.596673Z"
+ }
+]

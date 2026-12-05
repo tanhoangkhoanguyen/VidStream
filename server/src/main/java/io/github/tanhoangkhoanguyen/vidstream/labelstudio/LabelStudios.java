@@ -1,6 +1,7 @@
 package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 
 import java.time.Duration;
+import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -35,7 +36,16 @@ public class LabelStudios {
   public LabelStudioClient client(String dataset) {
     instances.markUsed(dataset);
     instances.awaitReady(dataset, START);
-    // A copy: the shared builder would keep this instance's base URL and token.
+    return clientOf(dataset);
+  }
+
+  /** The client of a running instance, without marking it used: none if it is stopped. */
+  public Optional<LabelStudioClient> running(String dataset) {
+    return instances.ready(dataset) ? Optional.of(clientOf(dataset)) : Optional.empty();
+  }
+
+  // A copy of the builder: the shared one would keep this instance's base URL and token.
+  private LabelStudioClient clientOf(String dataset) {
     return new LabelStudioClient(builder.clone(), props.url(dataset), secrets.apiToken(dataset));
   }
 }

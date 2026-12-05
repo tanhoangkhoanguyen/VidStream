@@ -217,6 +217,14 @@ public class LabelStudioClient {
     }
   }
 
+  /** A Label Studio user: the gate signs members in as their Box login (email). */
+  public record User(long id, String email) {}
+
+  /** Every user of the instance, its admin too; annotations name them by ID. */
+  public List<User> users() {
+    return http.get().uri("/api/users").retrieve().body(new ParameterizedTypeReference<>() {});
+  }
+
   private static Map<String, Object> webhook(long project, URI url, Map<String, String> headers) {
     return Map.of(
         "project",

@@ -206,6 +206,16 @@ class LabelStudioClientTest {
   }
 
   @Test
+  void listsTheUsers() {
+    ls.stubFor(get("/api/users").willReturn(okJson(Fixtures.read("label-studio/users.json"))));
+
+    assertThat(client.users())
+        .containsExactly(
+            new LabelStudioClient.User(1, "admin@vidstream.internal"),
+            new LabelStudioClient.User(2, "annotator@example.edu"));
+  }
+
+  @Test
   void rejectedConfigKeepsLabelStudiosReason() {
     ls.stubFor(
         post("/api/projects")
