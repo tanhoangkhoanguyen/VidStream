@@ -224,6 +224,16 @@ class SchemaIT {
     assertRejected(() -> insertUnit(video, 1, 2));
   }
 
+  @Test
+  void acceptsTheSameLabelStudioTaskInEachDataset() {
+    var a = insertVideo(insertDataset(Map.of()), "1", "aa", "CLIPPED");
+    var b =
+        insertVideo(insertDataset(Map.of("name", "b", "box_folder_id", "2")), "1", "aa", "CLIPPED");
+    insertUnit(a, 0, 0);
+    insertUnit(b, 0, 0);
+    assertThat(jdbc.sql("UPDATE units SET ls_task_id = 1").update()).isEqualTo(2);
+  }
+
   void insertAnnotation(long dataset, long lsId, Long keepStart, Long keepEnd) {
     jdbc.sql(
             "INSERT INTO annotations (dataset_id, ls_annotation_id, unit_id, keep_start_ms,"
