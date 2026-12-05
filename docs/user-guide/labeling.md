@@ -22,9 +22,8 @@ A clip you open and leave without submitting is held for you for 1 hour, then go
 | Field | What to do |
 |---|---|
 | Segments | Mark when something happens, on the timeline under the video. Segments may overlap, also with the same label (two people in one clip). |
-| Keep | Optional. Mark the part of the clip to keep. Without it, the whole clip is kept. |
+| Keep | Optional, at most one. Mark the part of the clip to keep. Without it, the whole clip is kept. |
 | Clip class | Required: one class for the whole clip. |
-| Merge | Optional. Pick *Merge with previous clip* or *Merge with next clip* when a movement continues into that clip. |
 
 Then click **Submit**. To change a submitted clip, open it again from the task list, edit, and click **Update**.
 
