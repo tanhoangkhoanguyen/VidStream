@@ -1,9 +1,9 @@
 [versions]
-spring-boot = "4.1.2"
+spring-boot = "4.2.0"
 # Boot's protobuf-java: a protoc newer than the runtime fails at class load.
 protoc = "4.36.2"
 google-java-format = "2.0.0"
-aws-sdk = "2.57.9"
+aws-sdk = "2.59.7"
 # The dataset operator (docs/spikes/k3s.md); JOSDK 5.7 is built on fabric8 8.0.
 josdk = "5.7.0"
 fabric8 = "8.0.0"
@@ -48,4 +48,4 @@ jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
-spotless = { id = "com.diffplug.spotless", version = "8.9.0" }
+spotless = { id = "com.diffplug.spotless", version = "8.12.0" }
