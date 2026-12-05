@@ -217,13 +217,10 @@ class SchemaIT {
   }
 
   @Test
-  void rejectsOverlappingActiveUnits() {
+  void rejectsOverlappingUnits() {
     var video = insertVideo(insertDataset(Map.of()), "1", "aa", "CLIPPED");
     insertUnit(video, 0, 0);
     insertUnit(video, 1, 1);
-    // A merge of 0 and 1 is allowed once both are superseded.
-    jdbc.sql("UPDATE units SET superseded_at = now()").update();
-    insertUnit(video, 0, 1);
     assertRejected(() -> insertUnit(video, 1, 2));
   }
 
