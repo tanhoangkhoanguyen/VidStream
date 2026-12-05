@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
 import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.LabelStudioClient.TaskAnnotations;
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -102,6 +105,33 @@ class AnnotationEventsIT {
             JSON.readTree("{\"action\": \"ANNOTATIONS_DELETED\", \"annotations\": [{\"id\": 1}]}"));
 
     assertThat(jdbc.sql("SELECT count(*) FROM annotations").query(Long.class).single()).isZero();
+  }
+
+  @Test
+  void aTaskReplacesItsUnitsAnnotationsButNotNewerOnes() {
+    var payload = created("2026-11-12T16:20:00Z", "Reacting");
+    // Missed by webhooks: annotation 1 made; annotation 2 deleted. 3: after the read.
+    for (var stored : List.of("2 2026-11-12T16:00:00Z", "3 2026-11-12T16:30:00Z")) {
+      jdbc.sql(
+              "INSERT INTO annotations (dataset_id, ls_annotation_id, unit_id, clip_class,"
+                  + " ls_result, updated_at) VALUES (?, ?, ?, 'Reacting', '[]', ?::timestamptz)")
+          .params(dataset, Long.parseLong(stored.split(" ")[0]), unit, stored.split(" ")[1])
+          .update();
+    }
+    var task =
+        new TaskAnnotations(
+            1,
+            payload.at("/task/data"),
+            List.of(payload.path("annotation")),
+            Instant.parse("2026-11-12T16:20:01Z"));
+
+    assertThat(events.applyTask(dataset, task, lsUser -> null)).isEqualTo(2);
+    assertThat(
+            jdbc.sql("SELECT ls_annotation_id FROM annotations ORDER BY 1")
+                .query(Long.class)
+                .list())
+        .containsExactly(1L, 3L);
+    assertThat(events.applyTask(dataset, task, lsUser -> null)).isZero();
   }
 
   @Test

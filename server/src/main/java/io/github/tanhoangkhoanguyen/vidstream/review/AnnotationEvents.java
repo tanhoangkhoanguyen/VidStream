@@ -1,12 +1,15 @@
 package io.github.tanhoangkhoanguyen.vidstream.review;
 
+import io.github.tanhoangkhoanguyen.vidstream.labelstudio.LabelStudioClient.TaskAnnotations;
 import io.github.tanhoangkhoanguyen.vidstream.review.AnnotationParser.Unit;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.function.LongFunction;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,6 +46,31 @@ public class AnnotationEvents {
       }
       default -> {}
     }
+  }
+
+  /**
+   * A task as Label Studio has it now (#127): its annotations upserted, the ones it no longer has
+   * deleted. One stored after this read (a newer webhook's) stays.
+   *
+   * @return the annotations changed: what webhooks missed
+   */
+  @Transactional
+  public int applyTask(long dataset, TaskAnnotations task, LongFunction<Long> users) {
+    var unitId = task.data().path("unit_id");
+    int changed = 0;
+    for (var annotation : task.annotations()) {
+      changed += upsert(dataset, annotation, unitId, users);
+    }
+    return changed
+        + jdbc.sql(
+                "DELETE FROM annotations WHERE dataset_id = ? AND unit_id = ?"
+                    + " AND ls_annotation_id <> ALL(?) AND updated_at <= ?")
+            .params(
+                dataset,
+                unitId.asLong(-1),
+                task.annotations().stream().map(a -> a.path("id").asLong()).toArray(Long[]::new),
+                OffsetDateTime.ofInstant(task.updatedAt(), ZoneOffset.UTC))
+            .update();
   }
 
   /** The rows changed: none if the stored one is as new. */
