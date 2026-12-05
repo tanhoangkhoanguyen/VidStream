@@ -1,0 +1,105 @@
+{
+ "total_annotations": 1,
+ "total_predictions": 0,
+ "total": 1,
+ "tasks": [
+  {
+   "id": 1,
+   "predictions": [],
+   "annotations": [
+    {
+     "id": 1,
+     "result": [
+      {
+       "id": "r1",
+       "type": "timelinelabels",
+       "from_name": "segments",
+       "to_name": "video",
+       "value": {
+        "ranges": [
+         {
+          "start": 31,
+          "end": 60
+         }
+        ],
+        "timelinelabels": [
+         "Keep"
+        ]
+       }
+      },
+      {
+       "id": "r2",
+       "type": "choices",
+       "from_name": "clip_class",
+       "to_name": "video",
+       "value": {
+        "choices": [
+         "Unclear"
+        ]
+       }
+      }
+     ],
+     "created_username": " admin@vidstream.internal, 1",
+     "created_ago": "0\u00c2\u00a0minutes",
+     "completed_by": 1,
+     "was_cancelled": false,
+     "ground_truth": false,
+     "created_at": "2026-12-05T06:29:56.240931Z",
+     "updated_at": "2026-12-05T06:29:56.240947Z",
+     "draft_created_at": null,
+     "lead_time": null,
+     "import_id": null,
+     "last_action": null,
+     "bulk_created": false,
+     "task": 1,
+     "project": 1,
+     "updated_by": 1,
+     "parent_prediction": null,
+     "parent_annotation": null,
+     "last_created_by": null
+    }
+   ],
+   "drafts": [],
+   "annotators": [
+    1
+   ],
+   "inner_id": 1,
+   "cancelled_annotations": 0,
+   "total_annotations": 1,
+   "total_predictions": 0,
+   "completed_at": "2026-12-05T06:29:56.240931Z",
+   "annotations_results": "[{id: r1, type: timelinelabels, from_name: segments, to_name: video, value: {ranges: [{start: 31, end: 60}], timelinelabels: [Keep]}}, {id: r2, type: choices, from_name: clip_class, to_name: video, value: {choices: [Unclear]}}]",
+   "predictions_results": "",
+   "predictions_score": null,
+   "file_upload": null,
+   "storage_filename": null,
+   "annotations_ids": "1",
+   "predictions_model_versions": "",
+   "avg_lead_time": null,
+   "draft_exists": false,
+   "updated_by": [
+    {
+     "user_id": 1
+    }
+   ],
+   "data": {
+    "video": "s3://clips-music-2026/7/00000-0-0.mp4",
+    "unit_id": 11,
+    "video_id": 7,
+    "unit_start_ms": 0,
+    "unit_end_ms": 12000,
+    "fps": 30
+   },
+   "meta": {},
+   "created_at": "2026-12-05T06:29:51.978347Z",
+   "updated_at": "2026-12-05T06:29:56.383484Z",
+   "is_labeled": true,
+   "overlap": 1,
+   "comment_count": 0,
+   "unresolved_comment_count": 0,
+   "last_comment_updated_at": null,
+   "project": 1,
+   "comment_authors": []
+  }
+ ]
+}

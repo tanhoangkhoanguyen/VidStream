@@ -3,13 +3,17 @@ package io.github.tanhoangkhoanguyen.vidstream.labelstudio;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.tanhoangkhoanguyen.vidstream.http.Http;
 import java.net.URI;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
 
 /**
  * One Label Studio instance's API, called as its admin with a fixed token
@@ -63,7 +67,14 @@ public class LabelStudioClient {
   public record TaskData(
       @JsonProperty("unit_id") long unitId, @JsonProperty("video_id") long videoId) {}
 
-  private record Tasks(List<Task> tasks, int total) {}
+  /** A task with every annotation it has now, for reconciliation (#127). */
+  public record TaskAnnotations(
+      long id,
+      JsonNode data,
+      List<JsonNode> annotations,
+      @JsonProperty("updated_at") Instant updatedAt) {}
+
+  private record Page<T>(List<T> tasks, int total) {}
 
   private record Imported(@JsonProperty("task_count") int taskCount) {}
 
@@ -74,6 +85,12 @@ public class LabelStudioClient {
       "{\"filters\": {\"conjunction\": \"and\", \"items\": [{\"filter\":"
           + " \"filter:tasks:data.video_id\", \"operator\": \"equal\", \"type\": \"Number\","
           + " \"value\": %d}]}}";
+
+  // A task's updated_at changes when one of its annotations is made, changed or deleted.
+  private static final String UPDATED_FILTER =
+      "{\"filters\": {\"conjunction\": \"and\", \"items\": [{\"filter\":"
+          + " \"filter:tasks:updated_at\", \"operator\": \"greater\", \"type\": \"Datetime\","
+          + " \"value\": \"%s\"}]}}";
 
   private final RestClient http;
 
@@ -199,21 +216,49 @@ public class LabelStudioClient {
   /** The video's tasks, with only their IDs and data; one request per {@link #PAGE_SIZE}. */
   public List<Task> tasksOfVideo(long project, long videoId) {
     var tasks = new ArrayList<Task>();
-    for (int page = 1; ; page++) {
-      var batch =
-          http.get()
-              .uri(
-                  "/api/tasks?project={project}&query={query}&include=id,data&page_size={size}"
-                      + "&page={page}",
-                  project,
-                  VIDEO_FILTER.formatted(videoId),
-                  PAGE_SIZE,
-                  page)
-              .retrieve()
-              .body(Tasks.class);
-      tasks.addAll(batch.tasks());
+    pages(
+        page ->
+            http.get()
+                .uri(
+                    "/api/tasks?project={project}&query={query}&include=id,data"
+                        + "&page_size={size}&page={page}",
+                    project,
+                    VIDEO_FILTER.formatted(videoId),
+                    PAGE_SIZE,
+                    page)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Page<Task>>() {}),
+        tasks::add);
+    return tasks;
+  }
+
+  /**
+   * The project's tasks changed after {@code since} (Label Studio's clock), with annotations, to
+   * {@code each}: one page in memory at a time.
+   */
+  public void tasksUpdatedSince(long project, Instant since, Consumer<TaskAnnotations> each) {
+    pages(
+        page ->
+            http.get()
+                .uri(
+                    "/api/tasks?project={project}&query={query}&fields=all"
+                        + "&page_size={size}&page={page}",
+                    project,
+                    UPDATED_FILTER.formatted(since),
+                    PAGE_SIZE,
+                    page)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Page<TaskAnnotations>>() {}),
+        each);
+  }
+
+  private static <T> void pages(IntFunction<Page<T>> page, Consumer<T> each) {
+    for (int n = 1, seen = 0; ; n++) {
+      var batch = page.apply(n);
+      batch.tasks().forEach(each);
+      seen += batch.tasks().size();
       // A page past the last is a 404: stop at the total.
-      if (batch.tasks().isEmpty() || tasks.size() >= batch.total()) return tasks;
+      if (batch.tasks().isEmpty() || seen >= batch.total()) return;
     }
   }
 
