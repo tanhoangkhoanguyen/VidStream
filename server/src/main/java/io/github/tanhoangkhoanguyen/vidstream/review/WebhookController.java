@@ -29,10 +29,12 @@ class WebhookController {
 
   private final InstanceSecrets secrets;
   private final JdbcClient jdbc;
+  private final WebhookInbox inbox;
 
-  WebhookController(InstanceSecrets secrets, JdbcClient jdbc) {
+  WebhookController(InstanceSecrets secrets, JdbcClient jdbc, WebhookInbox inbox) {
     this.secrets = secrets;
     this.jdbc = jdbc;
+    this.inbox = inbox;
   }
 
   @PostMapping(PATH)
@@ -52,6 +54,7 @@ class WebhookController {
             .params(payload.path("action").asString(), payload.toString(), dataset)
             .update();
     if (stored == 0) return ResponseEntity.notFound().build();
+    inbox.wake();
     return ResponseEntity.noContent().build();
   }
 }

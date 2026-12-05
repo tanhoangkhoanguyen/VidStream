@@ -1,6 +1,8 @@
 package io.github.tanhoangkhoanguyen.vidstream.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
 import io.github.tanhoangkhoanguyen.vidstream.PostgresTestConfig;
@@ -32,6 +34,8 @@ class WebhookIT {
   @Autowired InstanceSecrets secrets;
   @MockitoBean GarageAdmin garage;
   @MockitoBean Instances instances;
+  // Its processing: WebhookInboxIT.
+  @MockitoBean WebhookInbox inbox;
 
   @BeforeEach
   void setUp() {
@@ -71,6 +75,7 @@ class WebhookIT {
                 .query((rs, n) -> rs.getString(1) + " " + rs.getString(2) + " " + rs.getBoolean(3))
                 .single())
         .isEqualTo("ANNOTATION_CREATED 1 true");
+    verify(inbox).wake();
   }
 
   @Test
@@ -83,6 +88,7 @@ class WebhookIT {
                 .content("{}"))
         .hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(stored()).isZero();
+    verifyNoInteractions(inbox);
   }
 
   @Test
