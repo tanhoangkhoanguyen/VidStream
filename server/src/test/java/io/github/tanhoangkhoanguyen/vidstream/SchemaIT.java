@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
@@ -216,13 +217,74 @@ class SchemaIT {
   }
 
   @Test
-  void rejectsOverlappingActiveUnits() {
+  void rejectsOverlappingUnits() {
     var video = insertVideo(insertDataset(Map.of()), "1", "aa", "CLIPPED");
     insertUnit(video, 0, 0);
     insertUnit(video, 1, 1);
-    // A merge of 0 and 1 is allowed once both are superseded.
-    jdbc.sql("UPDATE units SET superseded_at = now()").update();
-    insertUnit(video, 0, 1);
     assertRejected(() -> insertUnit(video, 1, 2));
+  }
+
+  @Test
+  void acceptsTheSameLabelStudioTaskInEachDataset() {
+    var a = insertVideo(insertDataset(Map.of()), "1", "aa", "CLIPPED");
+    var b =
+        insertVideo(insertDataset(Map.of("name", "b", "box_folder_id", "2")), "1", "aa", "CLIPPED");
+    insertUnit(a, 0, 0);
+    insertUnit(b, 0, 0);
+    assertThat(jdbc.sql("UPDATE units SET ls_task_id = 1").update()).isEqualTo(2);
+  }
+
+  void insertAnnotation(long dataset, long lsId, Long keepStart, Long keepEnd) {
+    jdbc.sql(
+            "INSERT INTO annotations (dataset_id, ls_annotation_id, unit_id, keep_start_ms,"
+                + " keep_end_ms, ls_result, updated_at)"
+                + " SELECT ?, ?, max(id), ?, ?, '[]', now() FROM units")
+        .params(dataset, lsId, keepStart, keepEnd)
+        .update();
+  }
+
+  @Test
+  void acceptsEachLabelStudioAnnotationOncePerDataset() {
+    var a = insertDataset(Map.of());
+    var b = insertDataset(Map.of("name", "b", "box_folder_id", "2"));
+    insertUnit(insertVideo(a, "1", "aa", "CLIPPED"), 0, 0);
+    insertAnnotation(a, 1, null, null);
+    // Each Label Studio counts its own.
+    insertAnnotation(b, 1, 2_000L, 9_000L);
+    assertRejected(() -> insertAnnotation(a, 1, null, null));
+  }
+
+  @ParameterizedTest
+  @MethodSource
+  void rejectsHalfOrEmptyKeepWindow(Long start, Long end) {
+    var dataset = insertDataset(Map.of());
+    insertUnit(insertVideo(dataset, "1", "aa", "CLIPPED"), 0, 0);
+    assertRejected(() -> insertAnnotation(dataset, 1, start, end));
+  }
+
+  static Stream<Arguments> rejectsHalfOrEmptyKeepWindow() {
+    return Stream.of(Arguments.of(2_000L, null), Arguments.of(2_000L, 2_000L));
+  }
+
+  @Test
+  void deletingAMergeDeletesItsUnitsOnly() {
+    var dataset = insertDataset(Map.of());
+    insertUnit(insertVideo(dataset, "1", "aa", "CLIPPED"), 0, 0);
+    var user =
+        jdbc.sql("INSERT INTO users (box_user_id, login) VALUES ('1', 'a@b.edu') RETURNING id")
+            .query(Long.class)
+            .single();
+    var merge =
+        jdbc.sql(
+                "INSERT INTO merges (dataset_id, kind, created_by) VALUES (?, 'CLASS', ?)"
+                    + " RETURNING id")
+            .params(dataset, user)
+            .query(Long.class)
+            .single();
+    jdbc.sql("INSERT INTO merge_units SELECT ?, id FROM units").param(merge).update();
+
+    jdbc.sql("DELETE FROM merges").update();
+    assertThat(jdbc.sql("SELECT count(*) FROM merge_units").query(Long.class).single()).isZero();
+    assertThat(jdbc.sql("SELECT count(*) FROM units").query(Long.class).single()).isOne();
   }
 }

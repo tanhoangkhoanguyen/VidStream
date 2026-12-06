@@ -37,7 +37,9 @@ enum JobType {
   JOB_TYPE_UNSPECIFIED = 0;
   PROBE = 1;
   CHUNK = 2;
-  MERGE = 3;
+  // Was MERGE: a merge is data, not a job (#125).
+  reserved 3;
+  reserved "MERGE";
   RETENTION = 4;
 }
 

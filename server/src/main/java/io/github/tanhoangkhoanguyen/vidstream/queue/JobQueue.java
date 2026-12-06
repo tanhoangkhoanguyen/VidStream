@@ -36,7 +36,6 @@ public class JobQueue {
   public enum Type {
     PROBE,
     CHUNK,
-    MERGE,
     RETENTION
   }
 

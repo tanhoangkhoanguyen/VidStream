@@ -62,4 +62,4 @@ Verified with a frame-number overlay at 30 fps: UI frame 31 shows file frame 30 
 
 ## Open (parser, P6)
 
-- Several Keep regions in one clip: one sample per Keep region, or reject? Decide in the parser issue.
+- ~~Several Keep regions in one clip~~: decided (#123), one at most: `maxUsages="1"` in the UI, and the parser marks more invalid. The merge choices are gone: merges are made on VidStream's dataset page (#125).

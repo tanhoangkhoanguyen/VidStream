@@ -59,9 +59,7 @@ public class TaskImporter {
       throw new IllegalStateException("Dataset " + dataset + ": no Label Studio project yet");
     }
     var units =
-        jdbc.sql(
-                "SELECT id, start_ms, end_ms, object_key FROM units"
-                    + " WHERE video_id = ? AND superseded_at IS NULL")
+        jdbc.sql("SELECT id, start_ms, end_ms, object_key FROM units" + " WHERE video_id = ?")
             .param(videoId)
             .query(Unit.class)
             .list();

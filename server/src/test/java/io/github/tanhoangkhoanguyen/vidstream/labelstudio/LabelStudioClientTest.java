@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.tanhoangkhoanguyen.vidstream.Fixtures;
 import java.net.URI;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -203,6 +205,39 @@ class LabelStudioClientTest {
     assertThat(client.tasksOfVideo(1, 7))
         .extracting(t -> t.id() + ":" + t.data().unitId() + ":" + t.data().videoId())
         .containsExactly("1:11:7", "2:12:7");
+  }
+
+  @Test
+  void listsTheTasksUpdatedSinceWithTheirAnnotations() {
+    ls.stubFor(
+        get(urlPathEqualTo("/api/tasks"))
+            .withQueryParam("project", equalTo("1"))
+            .withQueryParam("query", containing("\"filter:tasks:updated_at\""))
+            .withQueryParam("query", containing("\"value\": \"2026-12-05T06:29:54.000123Z\""))
+            .withQueryParam("fields", equalTo("all"))
+            .withQueryParam("page", equalTo("1"))
+            .willReturn(okJson(Fixtures.read("label-studio/tasks-updated.json"))));
+
+    var tasks = new ArrayList<LabelStudioClient.TaskAnnotations>();
+    client.tasksUpdatedSince(1, Instant.parse("2026-12-05T06:29:54.000123Z"), tasks::add);
+
+    assertThat(tasks)
+        .singleElement()
+        .satisfies(t -> {
+          assertThat(t.data().path("unit_id").asLong()).isEqualTo(11);
+          assertThat(t.annotations()).extracting(a -> a.path("id").asLong()).containsExactly(1L);
+          assertThat(t.updatedAt()).isEqualTo(Instant.parse("2026-12-05T06:29:56.383484Z"));
+        });
+  }
+
+  @Test
+  void listsTheUsers() {
+    ls.stubFor(get("/api/users").willReturn(okJson(Fixtures.read("label-studio/users.json"))));
+
+    assertThat(client.users())
+        .containsExactly(
+            new LabelStudioClient.User(1, "admin@vidstream.internal"),
+            new LabelStudioClient.User(2, "annotator@example.edu"));
   }
 
   @Test
