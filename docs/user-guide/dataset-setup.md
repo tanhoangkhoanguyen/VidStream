@@ -30,7 +30,7 @@ A scan only adds videos. A video deleted from Box stays in the dataset (see [lim
 
 ## Watch the progress
 
-The **Videos** section counts the dataset's videos by status. Refresh the page to update it.
+The page shows the % of clips labeled, and the **Videos** section counts the dataset's videos by status. Refresh the page to update them.
 
 | Status | Meaning |
 |---|---|
@@ -54,3 +54,7 @@ There are no invitations: Box decides. When someone signs in, VidStream checks w
 ## Label
 
 **Label in Label Studio** on the dataset's page opens its Label Studio. [Labeling](labeling.md) explains the rest. If nobody used it for an hour, it starts first: refresh the page after a minute or two.
+
+## Download the labels
+
+Make a version on the dataset's page and download it: see [Versions](versions.md).
