@@ -6,6 +6,7 @@ import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetCreation;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.PausedDatasets;
+import io.github.tanhoangkhoanguyen.vidstream.review.LabelingProgress;
 import io.github.tanhoangkhoanguyen.vidstream.review.Merges;
 import io.github.tanhoangkhoanguyen.vidstream.video.VideoCounts;
 import io.github.tanhoangkhoanguyen.vidstream.video.VideoScan;
@@ -40,6 +41,7 @@ class PagesController {
   private final PausedDatasets paused;
   private final DatasetCreation creation;
   private final Merges merges;
+  private final LabelingProgress progress;
 
   PagesController(
       VidStreamProperties props,
@@ -47,13 +49,15 @@ class PagesController {
       VideoCounts counts,
       PausedDatasets paused,
       DatasetCreation creation,
-      Merges merges) {
+      Merges merges,
+      LabelingProgress progress) {
     this.domain = Objects.requireNonNull(props.domain(), "vidstream.domain is not set");
     this.scan = scan;
     this.counts = counts;
     this.paused = paused;
     this.creation = creation;
     this.merges = merges;
+    this.progress = progress;
   }
 
   @GetMapping("/")
@@ -71,6 +75,7 @@ class PagesController {
     model.addAttribute("videos", counts.byStatus(name));
     model.addAttribute("paused", paused.isPaused(name));
     model.addAttribute("merges", merges.list(name));
+    model.addAttribute("progress", progress.of(name));
     return "dataset";
   }
 

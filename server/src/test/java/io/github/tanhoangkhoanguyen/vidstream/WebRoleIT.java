@@ -14,11 +14,14 @@ import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
+import io.github.tanhoangkhoanguyen.vidstream.review.LabelingProgress;
+import io.github.tanhoangkhoanguyen.vidstream.review.LabelingProgress.Progress;
 import io.github.tanhoangkhoanguyen.vidstream.review.Merges;
 import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -54,6 +57,13 @@ class WebRoleIT {
   @MockitoBean Instances instances;
   // Their checks: MergesIT.
   @MockitoBean Merges merges;
+  // Its counts: LabelingProgressIT.
+  @MockitoBean LabelingProgress progress;
+
+  @BeforeEach
+  void setUp() {
+    given(progress.of(any())).willReturn(new Progress(4, 1));
+  }
 
   @LocalServerPort int port;
 
@@ -185,6 +195,8 @@ class WebRoleIT {
             "href=\"https://a.vidstream.test/\"",
             "action=\"/datasets/a/scan\"",
             "No videos yet",
+            "25% labeled (1 of 4 clips)",
+            "<progress value=\"1\" max=\"4\">",
             "action=\"/datasets/a/merges\"");
     assertThat(mvc.get().uri("/datasets/b").with(member)).hasStatus(HttpStatus.NOT_FOUND);
   }

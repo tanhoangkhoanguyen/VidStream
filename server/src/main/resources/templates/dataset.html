@@ -11,6 +11,12 @@
 <p th:if="${notice}" th:text="${notice}">notice</p>
 <p th:if="${paused}">Paused: no member has a Box sign-in. Work resumes when a member signs in.</p>
 <p><a th:href="${labelStudio}">Label in Label Studio</a></p>
+<p th:if="${progress.units == 0}">No clips to label yet.</p>
+<p th:unless="${progress.units == 0}">
+  <progress th:value="${progress.labeled}" th:max="${progress.units}"></progress>
+  <span th:text="|${progress.percent()}% labeled (${progress.labeled} of ${progress.units} clips)|">
+    25% labeled (1 of 4 clips)</span>
+</p>
 <h2>Videos</h2>
 <ul th:unless="${videos.isEmpty()}">
   <li th:each="v : ${videos}" th:text="|${v.key}: ${v.value}|">DISCOVERED: 1</li>
