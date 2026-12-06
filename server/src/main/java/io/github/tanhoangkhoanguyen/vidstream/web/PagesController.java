@@ -8,6 +8,7 @@ import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.PausedDatasets;
 import io.github.tanhoangkhoanguyen.vidstream.review.LabelingProgress;
 import io.github.tanhoangkhoanguyen.vidstream.review.Merges;
+import io.github.tanhoangkhoanguyen.vidstream.version.Versions;
 import io.github.tanhoangkhoanguyen.vidstream.video.VideoCounts;
 import io.github.tanhoangkhoanguyen.vidstream.video.VideoScan;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,6 +43,7 @@ class PagesController {
   private final DatasetCreation creation;
   private final Merges merges;
   private final LabelingProgress progress;
+  private final Versions versions;
 
   PagesController(
       VidStreamProperties props,
@@ -50,7 +52,8 @@ class PagesController {
       PausedDatasets paused,
       DatasetCreation creation,
       Merges merges,
-      LabelingProgress progress) {
+      LabelingProgress progress,
+      Versions versions) {
     this.domain = Objects.requireNonNull(props.domain(), "vidstream.domain is not set");
     this.scan = scan;
     this.counts = counts;
@@ -58,6 +61,7 @@ class PagesController {
     this.creation = creation;
     this.merges = merges;
     this.progress = progress;
+    this.versions = versions;
   }
 
   @GetMapping("/")
@@ -76,6 +80,7 @@ class PagesController {
     model.addAttribute("paused", paused.isPaused(name));
     model.addAttribute("merges", merges.list(name));
     model.addAttribute("progress", progress.of(name));
+    model.addAttribute("versions", versions.list(name));
     return "dataset";
   }
 
@@ -157,7 +162,7 @@ class PagesController {
     return ids;
   }
 
-  private static void requireMember(String dataset, Authentication auth) {
+  static void requireMember(String dataset, Authentication auth) {
     if (!DatasetAuthorities.names(auth).contains(dataset))
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
   }

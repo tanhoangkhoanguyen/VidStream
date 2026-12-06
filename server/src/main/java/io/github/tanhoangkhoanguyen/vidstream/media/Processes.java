@@ -34,12 +34,14 @@ final class Processes {
     var err =
         CompletableFuture.supplyAsync(
             () -> tail(process.getErrorStream()), Thread::startVirtualThread);
+    boolean exited = false;
     try {
-      if (!process.waitFor(timeout.toMillis(), MILLISECONDS))
-        throw new IOException(program + " timed out after " + timeout);
+      exited = process.waitFor(timeout.toMillis(), MILLISECONDS);
+      if (!exited) throw new IOException(program + " timed out after " + timeout);
     } finally {
-      // Already exited, or timed out or interrupted: never leaves an orphan behind.
-      process.destroyForcibly().onExit().join();
+      // Timed out or interrupted: never leaves an orphan behind. Not once it exited: on Linux,
+      // destroying closes the pipes under the threads still draining them.
+      if (!exited) process.destroyForcibly().onExit().join();
     }
     if (process.exitValue() != 0)
       throw new IOException(program + " exited " + process.exitValue() + ": " + err.join());

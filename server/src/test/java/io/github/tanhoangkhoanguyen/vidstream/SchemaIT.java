@@ -266,6 +266,35 @@ class SchemaIT {
     return Stream.of(Arguments.of(2_000L, null), Arguments.of(2_000L, 2_000L));
   }
 
+  void insertVersion(long dataset, int version, String sha256) {
+    jdbc.sql(
+            "INSERT INTO users (box_user_id, login) VALUES ('1', 'a@b.edu')"
+                + " ON CONFLICT (box_user_id) DO NOTHING")
+        .update();
+    jdbc.sql(
+            "INSERT INTO dataset_versions (dataset_id, version, created_by, sample_count,"
+                + " data_sha256, data_size, data, manifest)"
+                + " SELECT ?, ?, id, 0, ?, 0, '', '{}' FROM users")
+        .params(dataset, version, sha256)
+        .update();
+  }
+
+  @Test
+  void acceptsEachVersionOncePerDatasetWithItsSha256() {
+    var a = insertDataset(Map.of());
+    var b = insertDataset(Map.of("name", "b", "box_folder_id", "2"));
+    var sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    insertVersion(a, 1, sha256);
+    insertVersion(b, 1, sha256);
+    assertRejected(() -> insertVersion(a, 1, sha256));
+  }
+
+  @Test
+  void rejectsAVersionWithoutAHexSha256() {
+    var dataset = insertDataset(Map.of());
+    assertRejected(() -> insertVersion(dataset, 1, "E3B0"));
+  }
+
   @Test
   void deletingAMergeDeletesItsUnitsOnly() {
     var dataset = insertDataset(Map.of());
