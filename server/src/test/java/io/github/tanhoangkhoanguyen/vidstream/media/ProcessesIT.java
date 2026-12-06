@@ -31,6 +31,16 @@ class ProcessesIT {
   }
 
   @Test
+  void aQuickProgramsWholeStdoutIsRead() throws Exception {
+    // Exits while its stdout is still being read: a race, so many runs.
+    var help = List.of("ffmpeg", "-hide_banner", "-h", "full");
+    var expected = Processes.run(help, Duration.ofSeconds(30));
+    for (int i = 0; i < 50; i++) {
+      assertThat(Processes.run(help, Duration.ofSeconds(30))).isEqualTo(expected);
+    }
+  }
+
+  @Test
   void failureCarriesStderr() {
     assertThatThrownBy(() ->
             Processes.run(
