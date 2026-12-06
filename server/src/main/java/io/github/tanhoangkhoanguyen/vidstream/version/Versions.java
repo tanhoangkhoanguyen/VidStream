@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.zip.GZIPOutputStream;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -120,6 +121,45 @@ public class Versions {
             JSON.writeValueAsString(manifest))
         .update();
     return version;
+  }
+
+  /** A version as members see it. */
+  public record Version(
+      int version, int samples, String sha256, String createdBy, OffsetDateTime createdAt) {}
+
+  /** {@code data.jsonl} as stored: {@code size} bytes once gunzipped. */
+  public record Data(long size, byte[] gzipped) {}
+
+  /** The dataset's versions, newest first; without their data. */
+  public List<Version> list(String dataset) {
+    return jdbc.sql(
+            """
+            SELECT dv.version, dv.sample_count AS samples, dv.data_sha256 AS sha256,
+              u.login AS created_by, dv.created_at
+            FROM dataset_versions dv JOIN datasets d ON d.id = dv.dataset_id AND d.name = ?
+            JOIN users u ON u.id = dv.created_by ORDER BY dv.version DESC
+            """)
+        .param(dataset)
+        .query(Version.class)
+        .list();
+  }
+
+  public Optional<Data> data(String dataset, int version) {
+    return jdbc.sql(
+            "SELECT dv.data_size, dv.data FROM dataset_versions dv"
+                + " JOIN datasets d ON d.id = dv.dataset_id WHERE d.name = ? AND dv.version = ?")
+        .params(dataset, version)
+        .query((rs, n) -> new Data(rs.getLong(1), rs.getBytes(2)))
+        .optional();
+  }
+
+  public Optional<String> manifest(String dataset, int version) {
+    return jdbc.sql(
+            "SELECT dv.manifest::text FROM dataset_versions dv"
+                + " JOIN datasets d ON d.id = dv.dataset_id WHERE d.name = ? AND dv.version = ?")
+        .params(dataset, version)
+        .query(String.class)
+        .optional();
   }
 
   /** Every labeled unit, with its final annotation. */

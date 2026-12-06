@@ -139,6 +139,25 @@ class VersionsIT {
   }
 
   @Test
+  void membersListVersionsAndReadTheirDataAndManifest() throws Exception {
+    versions.create("a", "42");
+
+    assertThat(versions.list("a"))
+        .singleElement()
+        .satisfies(v -> {
+          assertThat(v.samples()).isEqualTo(3);
+          assertThat(v.createdBy()).isEqualTo("a@b.edu");
+          assertThat(v.sha256()).isEqualTo(stored(1).sha256());
+        });
+    var data = versions.data("a", 1).orElseThrow();
+    assertThat(gunzip(data.gzipped())).hasSize((int) data.size());
+    assertThat(versions.manifest("a", 1))
+        .hasValueSatisfying(m -> assertThat(m).contains("\"version\": 1"));
+    assertThat(versions.data("a", 2)).isEmpty();
+    assertThat(versions.manifest("b", 1)).isEmpty();
+  }
+
+  @Test
   void versionsMadeAtOnceAreGapFree() throws Exception {
     try (var pool = Executors.newFixedThreadPool(4)) {
       var made =

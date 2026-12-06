@@ -50,5 +50,26 @@
     </td>
   </tr>
 </table>
+<h2>Versions</h2>
+<p>A version is the labeled clips and merges as they are now, as <code>data.jsonl</code>: times only,
+  annotators as VidStream IDs.</p>
+<form th:action="@{/datasets/{name}/versions(name=${name})}" method="post">
+  <button type="submit">Make a version</button>
+</form>
+<table th:unless="${versions.isEmpty()}">
+  <tr><th>Version</th><th>Samples</th><th>SHA-256 of data.jsonl</th><th>By</th><th>Made (UTC)</th>
+    <th></th></tr>
+  <tr th:each="v : ${versions}">
+    <td th:text="${v.version}">1</td>
+    <td th:text="${v.samples}">3</td>
+    <td><code th:text="${v.sha256}">e3b0…</code></td>
+    <td th:text="${v.createdBy}">a@b.edu</td>
+    <td th:text="${#temporals.format(v.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-06 10:00</td>
+    <td>
+      <a th:href="@{/datasets/{name}/versions/{v}/data.jsonl(name=${name},v=${v.version})}">data.jsonl</a>
+      <a th:href="@{/datasets/{name}/versions/{v}/manifest.json(name=${name},v=${v.version})}">manifest.json</a>
+    </td>
+  </tr>
+</table>
 </body>
 </html>

@@ -18,9 +18,13 @@ import io.github.tanhoangkhoanguyen.vidstream.review.LabelingProgress;
 import io.github.tanhoangkhoanguyen.vidstream.review.LabelingProgress.Progress;
 import io.github.tanhoangkhoanguyen.vidstream.review.Merges;
 import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
+import io.github.tanhoangkhoanguyen.vidstream.version.Versions;
+import java.io.ByteArrayOutputStream;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -59,6 +63,8 @@ class WebRoleIT {
   @MockitoBean Merges merges;
   // Its counts: LabelingProgressIT.
   @MockitoBean LabelingProgress progress;
+  // Their data: VersionsIT.
+  @MockitoBean Versions versions;
 
   @BeforeEach
   void setUp() {
@@ -262,6 +268,61 @@ class WebRoleIT {
         .hasRedirectedUrl("/datasets/a")
         .flash()
         .containsEntry("notice", "Merge deleted.");
+  }
+
+  @Test
+  void membersMakeAndSeeVersions() {
+    given(versions.list("a"))
+        .willReturn(
+            List.of(
+                new Versions.Version(
+                    3, 12, "ab".repeat(32), "a@b.edu", OffsetDateTime.parse("2026-12-06T10:00Z"))));
+    assertThat(
+            mvc.get()
+                .uri("/datasets/a")
+                .with(oauth2Login().authorities(DatasetAuthorities.of("a"))))
+        .bodyText()
+        .contains(
+            "action=\"/datasets/a/versions\"",
+            "ab".repeat(32),
+            "2026-12-06 10:00",
+            "href=\"/datasets/a/versions/3/data.jsonl\"",
+            "href=\"/datasets/a/versions/3/manifest.json\"");
+
+    given(versions.create("a", "user")).willReturn(3);
+    assertThat(
+            mvc.post()
+                .uri("/datasets/a/versions")
+                .with(oauth2Login().authorities(DatasetAuthorities.of("a")))
+                .with(csrf()))
+        .hasRedirectedUrl("/datasets/a")
+        .flash()
+        .containsEntry("notice", "Version 3 made.");
+  }
+
+  @Test
+  void membersDownloadAVersionGunzippedOthersGet404() throws Exception {
+    var gzipped = new ByteArrayOutputStream();
+    try (var out = new GZIPOutputStream(gzipped)) {
+      out.write("{\"ranges\":[]}\n".getBytes());
+    }
+    given(versions.data("a", 1))
+        .willReturn(Optional.of(new Versions.Data(14, gzipped.toByteArray())));
+    given(versions.manifest("a", 1)).willReturn(Optional.of("{\"version\": 1}"));
+    var member = oauth2Login().authorities(DatasetAuthorities.of("a"));
+
+    assertThat(mvc.get().uri("/datasets/a/versions/1/data.jsonl").with(member))
+        .hasStatusOk()
+        .hasHeader("Content-Length", "14")
+        .hasHeader("Content-Disposition", "attachment; filename=\"a-v1.jsonl\"")
+        .hasBodyTextEqualTo("{\"ranges\":[]}\n");
+    assertThat(mvc.get().uri("/datasets/a/versions/1/manifest.json").with(member))
+        .hasStatusOk()
+        .hasBodyTextEqualTo("{\"version\": 1}");
+    assertThat(mvc.get().uri("/datasets/a/versions/2/data.jsonl").with(member))
+        .hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/datasets/b/versions/1/data.jsonl").with(member))
+        .hasStatus(HttpStatus.NOT_FOUND);
   }
 
   @Test
