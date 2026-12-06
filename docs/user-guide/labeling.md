@@ -38,3 +38,15 @@ With a segment selected, clicking a label *changes that segment's label* instead
 ## Add labels and classes
 
 A new dataset starts with only **Keep** and the class **Unclear**. Anyone in the dataset can add more, in Label Studio: **Settings → Labeling**, then **Add label names** for segments, or **Add choices** for clip classes. Agree on the names with your team first: they are shared by everyone in the dataset, and renaming or removing one does not change clips already labeled.
+
+## Merge clips
+
+A merge makes one more sample from labeled clips, in any videos: their Keep parts joined, by video, then start time. Each clip stays its own sample too, and a clip may be in several merges.
+
+1. Find the clips' task IDs in Label Studio: the **ID** column of the task list, or `task=` in the address bar while a clip is open.
+2. On the dataset's VidStream page, under **Merges**, enter at least two IDs (e.g. `12, 15, 40`) and pick a kind:
+   - **Same clip class**: every clip has the same class; the sample has it, and all their segments.
+   - **Segments only**: classes ignored; the sample has all the segments and no class.
+3. Click **Merge**.
+
+A merge is refused, with the reason on the page, when a task is not in this dataset, is not labeled yet (or its labels are invalid, e.g. no clip class), or, for **Same clip class**, the classes differ. A merge is checked only when made: if a clip's labels change later, delete the merge and make it again. Anyone in the dataset can delete a merge.
