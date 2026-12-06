@@ -14,8 +14,11 @@ import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetRefusedException;
 import io.github.tanhoangkhoanguyen.vidstream.dataset.DatasetSpec;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.InstanceSecrets;
 import io.github.tanhoangkhoanguyen.vidstream.labelstudio.Instances;
+import io.github.tanhoangkhoanguyen.vidstream.review.Merges;
 import io.github.tanhoangkhoanguyen.vidstream.storage.GarageAdmin;
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -49,6 +52,8 @@ class WebRoleIT {
   @MockitoBean GarageAdmin garage;
   // No cluster here: OperatorIT applies Datasets on k3s.
   @MockitoBean Instances instances;
+  // Their checks: MergesIT.
+  @MockitoBean Merges merges;
 
   @LocalServerPort int port;
 
@@ -177,7 +182,10 @@ class WebRoleIT {
         .hasStatusOk()
         .bodyText()
         .contains(
-            "href=\"https://a.vidstream.test/\"", "action=\"/datasets/a/scan\"", "No videos yet");
+            "href=\"https://a.vidstream.test/\"",
+            "action=\"/datasets/a/scan\"",
+            "No videos yet",
+            "action=\"/datasets/a/merges\"");
     assertThat(mvc.get().uri("/datasets/b").with(member)).hasStatus(HttpStatus.NOT_FOUND);
   }
 
@@ -190,6 +198,58 @@ class WebRoleIT {
     assertThat(mvc.post().uri("/datasets/b/scan").with(member).with(csrf()))
         .hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.post().uri("/datasets/a/scan").with(member)).hasStatus(HttpStatus.FORBIDDEN);
+  }
+
+  MockMvcTester.MockMvcRequestBuilder merge(String dataset, String tasks) {
+    return mvc.post()
+        .uri("/datasets/" + dataset + "/merges")
+        .param("tasks", tasks)
+        .param("kind", "CLASS")
+        .with(oauth2Login().authorities(DatasetAuthorities.of("a")))
+        .with(csrf());
+  }
+
+  @Test
+  void membersMergeByTaskIdsAndSeeWhyOneIsRefused() {
+    assertThat(merge("a", "#12, 15\n40"))
+        .hasRedirectedUrl("/datasets/a")
+        .flash()
+        .containsEntry("notice", "Merged.");
+    then(merges).should().create("a", Merges.Kind.CLASS, List.of(12L, 15L, 40L), "user");
+
+    assertThat(merge("a", "12, x")).flash().containsEntry("notice", "Not a task ID: x.");
+    willThrow(new IllegalArgumentException("Not labeled yet: 4."))
+        .given(merges)
+        .create(any(), any(), any(), any());
+    assertThat(merge("a", "1, 4")).flash().containsEntry("notice", "Not labeled yet: 4.");
+    assertThat(merge("b", "1, 2")).hasStatus(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  void membersSeeAndDeleteMerges() {
+    var member = oauth2Login().authorities(DatasetAuthorities.of("a"));
+    given(merges.list("a"))
+        .willReturn(
+            List.of(
+                new Merges.Merge(
+                    7,
+                    Merges.Kind.CLASS,
+                    List.of(1L, 2L),
+                    "a@b.edu",
+                    OffsetDateTime.parse("2026-12-05T10:00Z"))));
+    assertThat(mvc.get().uri("/datasets/a").with(member))
+        .bodyText()
+        .contains("1, 2", "2026-12-05 10:00", "action=\"/datasets/a/merges/7/delete\"");
+
+    given(merges.delete("a", 7)).willReturn(true);
+    assertThat(
+            mvc.post()
+                .uri("/datasets/a/merges/7/delete")
+                .with(oauth2Login().authorities(DatasetAuthorities.of("a")))
+                .with(csrf()))
+        .hasRedirectedUrl("/datasets/a")
+        .flash()
+        .containsEntry("notice", "Merge deleted.");
   }
 
   @Test

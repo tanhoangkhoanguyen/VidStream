@@ -20,5 +20,29 @@
 <form th:action="@{/datasets/{name}/scan(name=${name})}" method="post">
   <button type="submit">Scan Box folder</button>
 </form>
+<h2>Merges</h2>
+<p>One more sample from labeled clips: their Keep parts joined by video, then start time. Each clip
+  stays its own sample too.</p>
+<form th:action="@{/datasets/{name}/merges(name=${name})}" method="post">
+  <label>Task IDs <input name="tasks" placeholder="12, 15, 40" required></label>
+  <label><input type="radio" name="kind" value="CLASS" checked> Same clip class</label>
+  <label><input type="radio" name="kind" value="SEGMENTS"> Segments only</label>
+  <button type="submit">Merge</button>
+</form>
+<table th:unless="${merges.isEmpty()}">
+  <tr><th>Tasks</th><th>Kind</th><th>By</th><th>Made (UTC)</th><th></th></tr>
+  <tr th:each="m : ${merges}">
+    <td th:text="${#strings.listJoin(m.tasks, ', ')}">12, 15</td>
+    <td th:text="${m.kind}">CLASS</td>
+    <td th:text="${m.createdBy}">a@b.edu</td>
+    <td th:text="${#temporals.format(m.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-05 10:00</td>
+    <td>
+      <form th:action="@{/datasets/{name}/merges/{id}/delete(name=${name},id=${m.id})}"
+            method="post">
+        <button type="submit">Delete</button>
+      </form>
+    </td>
+  </tr>
+</table>
 </body>
 </html>

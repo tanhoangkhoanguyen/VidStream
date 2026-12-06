@@ -1,5 +1,7 @@
 package io.github.tanhoangkhoanguyen.vidstream.review;
 
+import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
@@ -22,6 +24,10 @@ public class Merges {
     /** Classes ignored: the sample has segments only. */
     SEGMENTS
   }
+
+  /** A merge as members see it: its tasks in the order their Keep windows join. */
+  public record Merge(
+      long id, Kind kind, List<Long> tasks, String createdBy, OffsetDateTime createdAt) {}
 
   private record Chosen(long task, Long unit, Long finalAnnotationId, String clipClass) {}
 
@@ -75,6 +81,28 @@ public class Merges {
         .params(merge, chosen.stream().map(Chosen::unit).toArray(Long[]::new))
         .update();
     return merge;
+  }
+
+  /** The dataset's merges, newest first. */
+  public List<Merge> list(String dataset) {
+    return jdbc.sql(
+            """
+            SELECT m.id, m.kind, m.created_at, u.login,
+              array_agg(un.ls_task_id ORDER BY un.video_id, un.start_ms) AS tasks
+            FROM merges m JOIN datasets d ON d.id = m.dataset_id AND d.name = ?
+            JOIN users u ON u.id = m.created_by
+            JOIN merge_units mu ON mu.merge_id = m.id JOIN units un ON un.id = mu.unit_id
+            GROUP BY m.id, u.login ORDER BY m.id DESC
+            """)
+        .param(dataset)
+        .query((rs, n) ->
+            new Merge(
+                rs.getLong("id"),
+                Kind.valueOf(rs.getString("kind")),
+                Arrays.asList((Long[]) rs.getArray("tasks").getArray()),
+                rs.getString("login"),
+                rs.getObject("created_at", OffsetDateTime.class)))
+        .list();
   }
 
   /** Any member may delete any of the dataset's merges. False: none such. */

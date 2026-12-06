@@ -114,6 +114,17 @@ class MergesIT {
   }
 
   @Test
+  void listsTheDatasetsMergesNewestFirstWithTasksInJoinOrder() {
+    var older = create(Kind.CLASS, 2L, 1L);
+    var newer = create(Kind.SEGMENTS, 3L, 1L);
+
+    assertThat(merges.list("a"))
+        .extracting(m -> m.id() + " " + m.kind() + " " + m.tasks() + " " + m.createdBy())
+        .containsExactly(newer + " SEGMENTS [1, 3] a@b.edu", older + " CLASS [1, 2] a@b.edu");
+    assertThat(merges.list("b")).isEmpty();
+  }
+
+  @Test
   void aMemberDeletesTheDatasetsMergeOnly() {
     var merge = create(Kind.CLASS, 1L, 2L);
 
