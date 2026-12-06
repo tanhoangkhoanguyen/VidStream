@@ -2,6 +2,7 @@ package io.github.tanhoangkhoanguyen.vidstream.periodic;
 
 import io.github.tanhoangkhoanguyen.vidstream.auth.TokenVault;
 import io.github.tanhoangkhoanguyen.vidstream.review.AnnotationReconcile;
+import io.github.tanhoangkhoanguyen.vidstream.video.ClipRetention;
 import io.github.tanhoangkhoanguyen.vidstream.video.OrphanClips;
 import io.github.tanhoangkhoanguyen.vidstream.video.VideoScan;
 import java.time.Duration;
@@ -25,6 +26,7 @@ class Periodic {
   private final Schedules schedules;
   private final VideoScan scan;
   private final TokenVault tokens;
+  private final ClipRetention retention;
   private final OrphanClips orphans;
   private final AnnotationReconcile reconcile;
 
@@ -32,11 +34,13 @@ class Periodic {
       Schedules schedules,
       VideoScan scan,
       TokenVault tokens,
+      ClipRetention retention,
       OrphanClips orphans,
       AnnotationReconcile reconcile) {
     this.schedules = schedules;
     this.scan = scan;
     this.tokens = tokens;
+    this.retention = retention;
     this.orphans = orphans;
     this.reconcile = reconcile;
   }
@@ -51,9 +55,13 @@ class Periodic {
     if (schedules.claim("refresh-idle-tokens", DAY)) tokens.refreshIdle();
   }
 
+  /** Frees finished videos' clips first, so the sweep deletes their objects in the same run. */
   @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT10M")
-  void sweepOrphanClips() {
-    if (schedules.claim("sweep-orphan-clips", HOUR)) orphans.sweep();
+  void sweepClips() {
+    if (schedules.claim("sweep-clips", HOUR)) {
+      retention.free();
+      orphans.sweep();
+    }
   }
 
   @Scheduled(fixedDelayString = "PT10M", initialDelayString = "PT1M")
