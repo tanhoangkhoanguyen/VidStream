@@ -61,3 +61,13 @@ variable "data_volume_gbs" {
     error_message = "Always Free: boot and data volumes up to 200 GB in all."
   }
 }
+
+variable "availability_domain" {
+  description = "1 to 3: A1 capacity runs out per domain; try another on \"Out of host capacity\"."
+  type        = number
+  default     = 1
+  validation {
+    condition     = contains([1, 2, 3], var.availability_domain)
+    error_message = "An availability domain is 1, 2 or 3."
+  }
+}
