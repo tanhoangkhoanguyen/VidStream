@@ -35,8 +35,7 @@ public class JobQueue {
 
   public enum Type {
     PROBE,
-    CHUNK,
-    RETENTION
+    CHUNK
   }
 
   /** A claimed job; {@code leaseVersion} is its fencing token. */

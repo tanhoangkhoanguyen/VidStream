@@ -128,6 +128,12 @@ class SchemaIT {
   }
 
   @Test
+  void rejectsJobsOfNoType() {
+    var video = insertVideo(insertDataset(Map.of()), "1", "aa", "DISCOVERED");
+    assertRejected(() -> insertJob(video, "RETENTION", "{}"));
+  }
+
+  @Test
   void rejectsLeaseWithoutExpiry() {
     var video = insertVideo(insertDataset(Map.of()), "1", "aa", "DISCOVERED");
     insertJob(video, "PROBE", "{}");

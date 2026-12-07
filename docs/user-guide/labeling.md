@@ -35,6 +35,8 @@ To draw a segment:
 
 With a segment selected, clicking a label *changes that segment's label* instead of starting a new one: press Esc first.
 
+Once every clip of a video is labeled, its clips are deleted within an hour to free space. Their labels stay, and so do their tasks, but the video no longer plays: change them before the last clip is labeled.
+
 ## Add labels and classes
 
 A new dataset starts with only **Keep** and the class **Unclear**. Anyone in the dataset can add more, in Label Studio: **Settings → Labeling**, then **Add label names** for segments, or **Add choices** for clip classes. Agree on the names with your team first: they are shared by everyone in the dataset, and renaming or removing one does not change clips already labeled.

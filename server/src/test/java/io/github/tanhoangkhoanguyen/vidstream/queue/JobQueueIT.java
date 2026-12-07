@@ -51,10 +51,14 @@ class JobQueueIT extends JobQueueSupport {
   @Test
   void failsJobWhoseLastLeaseExpired() {
     var crashed = enqueue(CHUNK, 0);
-    // Not of the video: its pending jobs go with it.
+    // Of another video: the failed video's pending jobs go with it.
     long next =
-        jdbc.sql("INSERT INTO jobs (type, dataset_id) VALUES ('RETENTION', ?) RETURNING id")
-            .param(dataset)
+        jdbc.sql(
+                "WITH v AS (INSERT INTO videos (dataset_id, box_file_id, sha1, size_bytes)"
+                    + " VALUES (?, '2', 'bb', 1) RETURNING id)"
+                    + " INSERT INTO jobs (type, dataset_id, video_id)"
+                    + " SELECT 'PROBE', ?, id FROM v RETURNING id")
+            .params(dataset, dataset)
             .query(Long.class)
             .single();
     update(
