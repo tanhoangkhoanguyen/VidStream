@@ -10,7 +10,7 @@ From Oracle's Always Free page (checked 2026-12). A Free Tier account cannot cre
 |---|---|---|
 | A1 compute | 1,500 OCPU hours and 9,000 GB hours a month: 2 OCPU, 12 GB | One host, 2 OCPU, 12 GB |
 | Block volumes | 200 GB, boot included; 5 backups | Boot 50 GB, data 150 GB |
-| Object Storage | 20 GB; 50,000 requests a month | Terraform state |
+| Object Storage | 20 GB; 50,000 requests a month | Terraform state; 14 days of backups |
 | VCNs | 2 | 1 |
 
 Terraform refuses other values (`infra/oci/variables.tf`).
@@ -46,9 +46,12 @@ Terraform refuses other values (`infra/oci/variables.tf`).
    GARAGE_KEY_ID=GK$(hex 12)
    GARAGE_SECRET_KEY=$(hex 32)
    WORKER_TOKEN_GCP_SHA256=$(printf %s "$worker_token" | sha256sum | cut -d' ' -f1)
+   BACKUP_URL=<upload URL>
    END
    chmod 600 /etc/vidstream/.env
    ```
+
+   `<upload URL>`: [Backups](#backups). Keep a copy of `.env` in a password manager: a restore needs the same secrets (backups hold the databases, not them).
 
 5. Deploy a release (#140).
 
@@ -63,6 +66,38 @@ Once, on GitHub:
   - variable `DEPLOY_KNOWN_HOSTS`: the host's key, from `ssh-keyscan -t ed25519 <host>` checked against the host's own `/etc/ssh/ssh_host_ed25519_key.pub`;
   - secret `DEPLOY_SSH_KEY`: the private key matching `deploy_ssh_public_key` (infra/oci).
 - After the first release, make both packages (`vidstream`, `vidstream-label-studio`) public: k3s pulls without credentials.
+
+## Backups
+
+Each night at 03:30 (New York) the `backup` CronJob uploads one gzipped `pg_dumpall` (VidStream's database and every Label Studio's) to the bucket `vidstream-backups`, which deletes each after 14 days. Clips are not backed up: Box has the videos (#144).
+
+The CronJob uploads to a write-only pre-authenticated request: it cannot list, read or delete backups. Make one for a year; the URL shows only then: put it in `.env` as `BACKUP_URL`, then deploy again. Make a new one before it expires.
+
+```sh
+oci os preauth-request create --bucket-name vidstream-backups --name upload \
+  --access-type AnyObjectWrite --time-expires "$(date -u -d '+1 year' +%Y-%m-%dT00:00:00Z)" \
+  --query 'data."full-path"' --raw-output
+```
+
+```sh
+kubectl -n vidstream create job --from=cronjob/backup backup-now   # one now
+oci os object list --bucket-name vidstream-backups --query 'data[].name'
+oci os bucket get --bucket-name vidstream-backups --fields approximateSize --query 'data."approximate-size"'
+```
+
+### Restore
+
+Onto a host deployed with the same `.env` (a fresh one, or this one after a loss):
+
+```sh
+oci os object get --bucket-name vidstream-backups --name <dump>.sql.gz --file dump.sql.gz
+kubectl -n vidstream scale deploy/web deploy/operator --replicas=0
+kubectl -n vidstream exec postgres-0 -- psql -U postgres -c "DROP DATABASE vidstream"
+gunzip -c dump.sql.gz | kubectl -n vidstream exec -i postgres-0 -- psql -q -U postgres -d postgres
+kubectl -n vidstream scale deploy/web deploy/operator --replicas=1
+```
+
+"Already exists" errors for roles are expected. The web then recreates each dataset's `Dataset`, and the operator its Label Studio, with its database as dumped. Clips are not restored: tasks of videos not fully labeled stay, but their video no longer plays (#144).
 
 ## Rotating secrets
 
