@@ -13,6 +13,11 @@ write_files:
     permissions: "0440"
     content: |
       deploy ALL=(root) NOPASSWD: /usr/local/bin/vidstream-deploy
+      Defaults!/usr/local/bin/vidstream-deploy env_keep += "SSH_ORIGINAL_COMMAND"
+  - path: /usr/local/bin/vidstream-deploy
+    permissions: "0755"
+    encoding: b64
+    content: ${deploy_script}
   - path: /etc/ssh/sshd_config.d/60-vidstream.conf
     content: |
       PasswordAuthentication no
