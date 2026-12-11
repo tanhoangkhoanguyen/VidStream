@@ -1,0 +1,29 @@
+name: Infra
+
+# Terraform for the Oracle host: format and validity only. No OCI credentials in GitHub: the dev
+# runs plan and apply (infra/oci/README.md).
+on:
+  pull_request:
+    paths: [infra/**]
+  push:
+    branches: [main]
+    paths: [infra/**]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: fmt and validate
+        run: |
+          tf() {
+            docker run --rm -v "$PWD/infra/oci:/w" -w /w \
+              hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f "$@"
+          }
+          tf fmt -check -diff -recursive
+          tf init -backend=false -input=false
+          tf validate

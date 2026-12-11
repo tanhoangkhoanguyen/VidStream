@@ -1,0 +1,80 @@
+# Operations
+
+The web stack runs on one Oracle Always Free host with k3s ([infra/oci](../infra/oci/README.md)); workers run on GCP (#162).
+
+## Always Free limits relied on
+
+From Oracle's Always Free page (checked 2026-12). A Free Tier account cannot create paid resources.
+
+| Resource | Limit | VidStream |
+|---|---|---|
+| A1 compute | 1,500 OCPU hours and 9,000 GB hours a month: 2 OCPU, 12 GB | One host, 2 OCPU, 12 GB |
+| Block volumes | 200 GB, boot included; 5 backups | Boot 50 GB, data 150 GB |
+| Object Storage | 20 GB; 50,000 requests a month | Terraform state |
+| VCNs | 2 | 1 |
+
+Terraform refuses other values (`infra/oci/variables.tf`).
+
+**Idle reclamation.** Oracle may reclaim an Always Free instance idle for 7 days: CPU (95th percentile), network and, on A1, memory all under 20 %. The running stack (k3s, Postgres, the JVMs) keeps memory above that; a host left without the stack is at risk.
+
+## A fresh host
+
+1. Create the host ([infra/oci](../infra/oci/README.md)); note `public_ip`.
+2. DuckDNS: a name (e.g. `vidstream`) pointing at `public_ip`. Its subdomains resolve to it too: `s3.<name>.duckdns.org` and each dataset's `<dataset>.<name>.duckdns.org`.
+3. Box app: add the redirect URI `https://<name>.duckdns.org/login/oauth2/code/box`.
+4. On the host, as root, `/etc/vidstream/config.env`:
+
+   ```sh
+   VIDSTREAM_DOMAIN=<name>.duckdns.org
+   S3_HOST=s3.<name>.duckdns.org
+   ```
+
+   and `/etc/vidstream/.env` (mode 600), with Box's client and new secrets:
+
+   ```sh
+   hex() { openssl rand -hex "$1"; }
+   worker_token=$(hex 32) # For the GCP workers (#162): keep it there, not here.
+   cat > /etc/vidstream/.env <<END
+   BOX_CLIENT_ID=<id>
+   BOX_CLIENT_SECRET=<secret>
+   VIDSTREAM_TOKEN_KEY=$(openssl rand -base64 32)
+   VIDSTREAM_LABELSTUDIO_KEY=$(hex 32)
+   POSTGRES_PASSWORD=$(hex 16)
+   VIDSTREAM_DB_PASSWORD=$(hex 16)
+   GARAGE_RPC_SECRET=$(hex 32)
+   GARAGE_ADMIN_TOKEN=$(hex 32)
+   GARAGE_KEY_ID=GK$(hex 12)
+   GARAGE_SECRET_KEY=$(hex 32)
+   WORKER_TOKEN_GCP_SHA256=$(printf %s "$worker_token" | sha256sum | cut -d' ' -f1)
+   END
+   chmod 600 /etc/vidstream/.env
+   ```
+
+5. Deploy a release (#140).
+
+## Releases
+
+A tag `vX.Y.Z` on main runs `.github/workflows/release.yml`: check, both images built and pushed by digest, scanned (Trivy), tagged, a GitHub Release, then the deploy. Running the workflow by hand with an older tag deploys it again: the rollback.
+
+Once, on GitHub:
+
+- Environment `production` (optionally with required reviewers), holding:
+  - variable `DEPLOY_HOST`: `<name>.duckdns.org`;
+  - variable `DEPLOY_KNOWN_HOSTS`: the host's key, from `ssh-keyscan -t ed25519 <host>` checked against the host's own `/etc/ssh/ssh_host_ed25519_key.pub`;
+  - secret `DEPLOY_SSH_KEY`: the private key matching `deploy_ssh_public_key` (infra/oci).
+- After the first release, make both packages (`vidstream`, `vidstream-label-studio`) public: k3s pulls without credentials.
+
+## Rotating secrets
+
+Edit `/etc/vidstream/.env`, then deploy again.
+
+- **GCP workers' token:** a new token's SHA-256 here, the token on the workers.
+- **Box client secret:** from the Box app.
+- **`VIDSTREAM_TOKEN_KEY`:** stored Box tokens no longer decrypt. Clear them in the same step, so every member signs in again:
+
+  ```sh
+  kubectl -n vidstream exec postgres-0 -- psql -U postgres -d vidstream -c \
+    "UPDATE users SET refresh_token_enc = NULL, access_token_enc = NULL, access_expires_at = NULL"
+  ```
+
+- **Postgres passwords:** read only when the database is first created; changing one also needs `ALTER ROLE` in Postgres.

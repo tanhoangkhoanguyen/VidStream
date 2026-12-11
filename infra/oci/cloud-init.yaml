@@ -1,0 +1,47 @@
+#cloud-config
+# The host's first boot (host.tf). Runs once: a change here needs a new host (-replace).
+users:
+  - default
+  # CI's deploy (#140): its key may only run the deploy command, nothing else.
+  - name: deploy
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - restrict,command="sudo /usr/local/bin/vidstream-deploy" ${deploy_ssh_public_key}
+
+write_files:
+  - path: /etc/sudoers.d/vidstream-deploy
+    permissions: "0440"
+    content: |
+      deploy ALL=(root) NOPASSWD: /usr/local/bin/vidstream-deploy
+      Defaults!/usr/local/bin/vidstream-deploy env_keep += "SSH_ORIGINAL_COMMAND"
+  - path: /usr/local/bin/vidstream-deploy
+    permissions: "0755"
+    encoding: b64
+    content: ${deploy_script}
+  - path: /etc/ssh/sshd_config.d/60-vidstream.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+
+package_update: true
+packages: [unattended-upgrades]
+
+runcmd:
+  - systemctl reload ssh
+  # The security list (network.tf) is the firewall. Oracle's image also rejects all but 22 on the
+  # host, which would block Traefik's 80 and 443 and k3s's pod traffic: drop those rejects.
+  - sed -i '/-j REJECT --reject-with icmp-host-prohibited/d' /etc/iptables/rules.v4
+  - netfilter-persistent reload
+  # The data volume is attached after boot: wait for it, format it only if blank, mount it.
+  - |
+    dev=/dev/oracleoci/oraclevdb
+    for _ in $(seq 120); do [ -e $dev ] && break; sleep 5; done
+    blkid $dev || mkfs.ext4 -L vidstream-data $dev
+    mkdir -p /srv/vidstream
+    echo "LABEL=vidstream-data /srv/vidstream ext4 defaults,nofail 0 2" >> /etc/fstab
+    mount /srv/vidstream
+  # k3s's installer checks the binary's hash. PVCs (Postgres, Garage, Label Studio) on the volume.
+  - >-
+    curl -sfL https://get.k3s.io |
+    INSTALL_K3S_VERSION=${k3s_version} sh -s - --default-local-storage-path /srv/vidstream
