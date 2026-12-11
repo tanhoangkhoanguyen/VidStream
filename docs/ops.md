@@ -52,6 +52,18 @@ Terraform refuses other values (`infra/oci/variables.tf`).
 
 5. Deploy a release (#140).
 
+## Releases
+
+A tag `vX.Y.Z` on main runs `.github/workflows/release.yml`: check, both images built and pushed by digest, scanned (Trivy), tagged, a GitHub Release, then the deploy. Running the workflow by hand with an older tag deploys it again: the rollback.
+
+Once, on GitHub:
+
+- Environment `production` (optionally with required reviewers), holding:
+  - variable `DEPLOY_HOST`: `<name>.duckdns.org`;
+  - variable `DEPLOY_KNOWN_HOSTS`: the host's key, from `ssh-keyscan -t ed25519 <host>` checked against the host's own `/etc/ssh/ssh_host_ed25519_key.pub`;
+  - secret `DEPLOY_SSH_KEY`: the private key matching `deploy_ssh_public_key` (infra/oci).
+- After the first release, make both packages (`vidstream`, `vidstream-label-studio`) public: k3s pulls without credentials.
+
 ## Rotating secrets
 
 Edit `/etc/vidstream/.env`, then deploy again.
