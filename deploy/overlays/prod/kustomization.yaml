@@ -6,6 +6,7 @@ kind: Kustomization
 namespace: vidstream
 resources:
   - ../../base
+  - backup.yaml
 components:
   - ../../components/hosts
   - ../../components/letsencrypt

@@ -1,0 +1,45 @@
+# Nightly backup (#141): every database (VidStream's, each Label Studio's) in one gzipped
+# pg_dumpall, uploaded to the vidstream-backups bucket (infra/oci/backups.tf), which keeps 14 days.
+# Clips are not backed up: Box has the videos (#144).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "30 3 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          volumes:
+            - {name: dump, emptyDir: {}}
+          initContainers:
+            # The server's major version: its pg_dumpall.
+            - name: dump
+              image: postgres:17
+              command: [sh, -ec]
+              args:
+                - pg_dumpall -h postgres -U postgres | gzip > "/dump/vidstream-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+              env:
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: vidstream-secrets, key: POSTGRES_PASSWORD}}
+              volumeMounts:
+                - {name: dump, mountPath: /dump}
+          containers:
+            # To a write-only pre-authenticated request (docs/ops.md): it cannot list, read or delete.
+            - name: upload
+              image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+              command: [sh, -ec]
+              args:
+                - for f in /dump/*.sql.gz; do curl -fsS --retry 3 -T "$f" "$BACKUP_URL$(basename "$f")"; done
+              env:
+                - name: BACKUP_URL
+                  valueFrom: {secretKeyRef: {name: vidstream-secrets, key: BACKUP_URL}}
+              volumeMounts:
+                - {name: dump, mountPath: /dump, readOnly: true}
