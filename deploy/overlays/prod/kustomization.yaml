@@ -1,0 +1,28 @@
+# VidStream on the Oracle host (infra/oci): Let's Encrypt certificates, images from GHCR, no
+# worker (workers run on GCP, #162). config.env and .env are on the host only (docs/ops.md);
+# the deploy (#140) sets the images' digests and LABEL_STUDIO_IMAGE.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vidstream
+resources:
+  - ../../base
+components:
+  - ../../components/hosts
+  - ../../components/letsencrypt
+images:
+  - {name: vidstream, newName: ghcr.io/tanhoangkhoanguyen/vidstream}
+configMapGenerator:
+  - name: vidstream-config
+    envs: [config.env]
+secretGenerator:
+  - name: vidstream-secrets
+    envs: [.env]
+patches:
+  # GCP workers' token (#162): its SHA-256 only.
+  - target: {kind: Deployment, name: web}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: VIDSTREAM_DISPATCH_WORKERS_GCP
+          valueFrom: {secretKeyRef: {name: vidstream-secrets, key: WORKER_TOKEN_GCP_SHA256}}
