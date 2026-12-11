@@ -36,6 +36,10 @@ resource "oci_core_instance" "vidstream" {
   }
   metadata = {
     ssh_authorized_keys = var.admin_ssh_public_key
+    user_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
+      deploy_ssh_public_key = var.deploy_ssh_public_key
+      k3s_version           = "v1.37.3+k3s1"
+    }))
   }
   lifecycle {
     ignore_changes = [source_details[0].source_id]
