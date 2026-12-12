@@ -42,3 +42,13 @@ variable "image" {
     error_message = "An image by digest: exactly what was released."
   }
 }
+
+variable "slots" {
+  description = "Jobs at once per worker: on 8 vCPUs, more than 2 clip no faster (docs/benchmarks.md)."
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.slots >= 1
+    error_message = "At least 1 slot."
+  }
+}
