@@ -1,7 +1,7 @@
 name: Infra
 
-# Terraform for the Oracle host: format and validity only. No OCI credentials in GitHub: the dev
-# runs plan and apply (infra/oci/README.md).
+# Terraform for the Oracle host and the GCP workers: format and validity only. No cloud
+# credentials in GitHub: the dev runs plan and apply (infra/*/README.md).
 on:
   pull_request:
     paths: [infra/**]
@@ -14,6 +14,9 @@ permissions:
 
 jobs:
   terraform:
+    strategy:
+      matrix:
+        dir: [oci, gcp]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,7 +24,7 @@ jobs:
       - name: fmt and validate
         run: |
           tf() {
-            docker run --rm -v "$PWD/infra/oci:/w" -w /w \
+            docker run --rm -v "$PWD/infra/${{ matrix.dir }}:/w" -w /w \
               hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f "$@"
           }
           tf fmt -check -diff -recursive
