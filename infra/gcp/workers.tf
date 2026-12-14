@@ -6,13 +6,14 @@ data "google_compute_image" "cos" {
 resource "google_compute_instance_template" "worker" {
   name_prefix  = "vidstream-worker-"
   machine_type = var.machine_type
-  # Spot: a fraction of the price; preempted with 30 s notice, then deleted and recreated by the
-  # group. A preempted worker's job is released, or redone once its lease expires.
+  # Spot: a fraction of the price; preempted with 30 s notice, then stopped (a group's Spot VMs
+  # cannot be deleted instead) and started again by the group. A preempted worker's job is
+  # released, or redone once its lease expires.
   scheduling {
     provisioning_model          = "SPOT"
     preemptible                 = true
     automatic_restart           = false
-    instance_termination_action = "DELETE"
+    instance_termination_action = "STOP"
   }
   disk {
     source_image = data.google_compute_image.cos.self_link

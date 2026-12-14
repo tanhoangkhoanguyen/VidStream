@@ -1,5 +1,6 @@
 #cloud-config
-# The host's first boot (host.tf). Runs once: a change here needs a new host (-replace).
+# A web host's first boot, on Oracle (infra/oci) or GCP (infra/gcp). Runs once: a change here
+# needs a new host (-replace).
 users:
   - default
   # CI's deploy (#140): its key may only run the deploy command, nothing else.
@@ -29,13 +30,16 @@ packages: [unattended-upgrades]
 
 runcmd:
   - systemctl reload ssh
-  # The security list (network.tf) is the firewall. Oracle's image also rejects all but 22 on the
-  # host, which would block Traefik's 80 and 443 and k3s's pod traffic: drop those rejects.
-  - sed -i '/-j REJECT --reject-with icmp-host-prohibited/d' /etc/iptables/rules.v4
-  - netfilter-persistent reload
+  # The cloud's firewall is the firewall. Oracle's image also rejects all but 22 on the host, which
+  # would block Traefik's 80 and 443 and k3s's pod traffic: drop those rejects (only it has them).
+  - |
+    if [ -f /etc/iptables/rules.v4 ]; then
+      sed -i '/-j REJECT --reject-with icmp-host-prohibited/d' /etc/iptables/rules.v4
+      netfilter-persistent reload
+    fi
   # The data volume is attached after boot: wait for it, format it only if blank, mount it.
   - |
-    dev=/dev/oracleoci/oraclevdb
+    dev=${data_device}
     for _ in $(seq 120); do [ -e $dev ] && break; sleep 5; done
     blkid $dev || mkfs.ext4 -L vidstream-data $dev
     mkdir -p /srv/vidstream

@@ -36,9 +36,10 @@ resource "oci_core_instance" "vidstream" {
   }
   metadata = {
     ssh_authorized_keys = var.admin_ssh_public_key
-    user_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
+    user_data = base64encode(templatefile("${path.module}/../host/cloud-init.yaml", {
+      data_device           = "/dev/oracleoci/oraclevdb"
       deploy_ssh_public_key = var.deploy_ssh_public_key
-      deploy_script         = filebase64("${path.module}/vidstream-deploy.sh")
+      deploy_script         = filebase64("${path.module}/../host/vidstream-deploy.sh")
       k3s_version           = "v1.37.3+k3s1"
     }))
   }

@@ -42,4 +42,4 @@ The data volume and the IP survive it; `terraform destroy` refuses to delete the
 terraform apply -replace=oci_core_instance.vidstream
 ```
 
-cloud-init runs on the first boot only: a change to `cloud-init.yaml` takes effect this way.
+cloud-init runs on the first boot only: a change to `../host/cloud-init.yaml` takes effect this way.
