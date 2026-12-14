@@ -21,7 +21,12 @@ class FfprobeIT {
     media =
         new TestMedia(dir)
             .ffmpeg("video.mp4", TestMedia.VIDEO_40S)
-            .ffmpeg("audio.m4a", TestMedia.AUDIO_5S);
+            .ffmpeg("audio.m4a", TestMedia.AUDIO_5S)
+            // Audio past the last frame, as in some camera files.
+            .ffmpeg(
+                "long-audio.mp4",
+                "-f lavfi -i testsrc=duration=9.9:size=160x120:rate=30 -f lavfi -i sine=duration=10"
+                    + " -c:v mpeg4 -c:a aac");
   }
 
   @AfterAll
@@ -35,6 +40,11 @@ class FfprobeIT {
 
     assertThat(facts.hasVideo()).isTrue();
     assertThat(facts.durationMs()).isBetween(39_950L, 40_100L);
+  }
+
+  @Test
+  void durationIsTheVideoStreamsNotTheAudios() throws Exception {
+    assertThat(ffprobe.probe(media.url("long-audio.mp4")).durationMs()).isBetween(9_850L, 9_900L);
   }
 
   @Test
