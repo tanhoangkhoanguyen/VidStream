@@ -56,7 +56,9 @@ jobs:
           context: server
           platforms: linux/amd64,linux/arm64
           outputs: type=image,name=${{ env.IMAGES }}/vidstream,push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha
+          # Uncached: a cached upgrade layer would keep the packages of its day.
+          no-cache: true
+          pull: true
       - id: ls
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
