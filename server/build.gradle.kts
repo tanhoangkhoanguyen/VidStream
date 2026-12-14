@@ -42,6 +42,7 @@ dependencies {
   implementation(libs.spring.boot.starter.grpc.server)
   implementation(libs.spring.boot.starter.grpc.client)
   implementation(libs.grpc.protobuf)
+  constraints { implementation(libs.guava) }
   implementation(platform(libs.aws.bom))
   // On the JDK's HTTP client: Apache HttpClient on the classpath would become Spring's default
   // for every RestClient (it follows redirects). No async Netty client either.
