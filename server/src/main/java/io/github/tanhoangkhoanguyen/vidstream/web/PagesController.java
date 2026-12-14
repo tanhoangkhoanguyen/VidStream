@@ -9,6 +9,7 @@ import io.github.tanhoangkhoanguyen.vidstream.dataset.PausedDatasets;
 import io.github.tanhoangkhoanguyen.vidstream.review.LabelingProgress;
 import io.github.tanhoangkhoanguyen.vidstream.review.Merges;
 import io.github.tanhoangkhoanguyen.vidstream.version.Versions;
+import io.github.tanhoangkhoanguyen.vidstream.video.FailedVideos;
 import io.github.tanhoangkhoanguyen.vidstream.video.VideoCounts;
 import io.github.tanhoangkhoanguyen.vidstream.video.VideoScan;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,6 +40,7 @@ class PagesController {
   private final String domain;
   private final VideoScan scan;
   private final VideoCounts counts;
+  private final FailedVideos failed;
   private final PausedDatasets paused;
   private final DatasetCreation creation;
   private final Merges merges;
@@ -49,6 +51,7 @@ class PagesController {
       VidStreamProperties props,
       VideoScan scan,
       VideoCounts counts,
+      FailedVideos failed,
       PausedDatasets paused,
       DatasetCreation creation,
       Merges merges,
@@ -57,6 +60,7 @@ class PagesController {
     this.domain = Objects.requireNonNull(props.domain(), "vidstream.domain is not set");
     this.scan = scan;
     this.counts = counts;
+    this.failed = failed;
     this.paused = paused;
     this.creation = creation;
     this.merges = merges;
@@ -115,6 +119,13 @@ class PagesController {
         scan.start(name)
             ? "Scan started: new videos appear within minutes."
             : "No scan started: one is already running, or the dataset is no longer active.");
+    return "redirect:/datasets/{name}";
+  }
+
+  @PostMapping("/datasets/{name}/retry-failed")
+  String retryFailed(@PathVariable String name, Authentication auth, RedirectAttributes flash) {
+    requireMember(name, auth);
+    flash.addFlashAttribute("notice", "Failed videos retried: " + failed.retry(name) + ".");
     return "redirect:/datasets/{name}";
   }
 
