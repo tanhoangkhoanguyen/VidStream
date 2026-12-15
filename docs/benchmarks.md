@@ -54,3 +54,16 @@ Phases on one queue, the worker count changed between them; each measured in ste
 - Per VM is not a scaling efficiency: phases clipped different videos, and speed depends on the source (one VM averaged 6.0 video s / s over a whole 28 h folder, on v0.1.1). Same-video runs: below.
 - No failed jobs. Scaled from 3 to 1 VM, the 2 deleted VMs released their 4 jobs at once, attempts not counted.
 - Cost: an hour of video takes 0.11–0.17 VM-hours; clips take 0.5 GB per hour of video.
+
+### Same videos, 1 to 3 VMs
+
+Each run its own dataset of the same 24 videos: 10 min each (4 h), cut from *Tears of Steel* (Blender Foundation, CC BY; 1280×534, 24 fps), each a distinct file so none is a duplicate. One CHUNK per video: 24 chunks split evenly over 2, 4 and 6 slots. VMs up before the scan. Time: from discovery (the web's log) to the 24th video imported, polled every 10 s (up to 3% of the shortest run). 2026-12-15.
+
+| VMs | Time | Speedup | Efficiency | Video s / s | Worker CPU | Web host CPU |
+|---|---|---|---|---|---|---|
+| 1 | 16 min 43 s | 1.00 | 100% | 14.4 | 79% | 24% |
+| 2 | 8 min 34 s | 1.95 | 98% | 28.0 | 77–78% | 22% |
+| 3 | 5 min 52 s | 2.85 | 95% | 40.9 | 76–80% | 20% |
+
+- Near-linear: the queue, API and Garage on one `e2-standard-4` keep up with 3 VMs at about a fifth of its CPU.
+- No failed jobs.
