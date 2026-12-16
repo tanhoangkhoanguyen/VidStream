@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 
 /**
  * Training samples from labeled units and merges (#130): pure, so the same labels give the same
- * samples in the same order. Times are absolute video ms; only times, no file is cut (#74).
+ * samples in the same order. Times are absolute video ms; only times, no file is cut.
  */
 public final class Samples {
 
