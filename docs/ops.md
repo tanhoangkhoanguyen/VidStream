@@ -1,6 +1,6 @@
 # Operations
 
-The web stack runs on one Oracle Always Free host with k3s ([infra/oci](../infra/oci/README.md)); workers run on GCP (#162).
+The web stack runs on one k3s host, on Oracle Always Free ([infra/oci](../infra/oci/README.md)) or Google Cloud ([infra/gcp](../infra/gcp/README.md)); workers run on Google Cloud (#162). Nothing is deployed since December 2026.
 
 ## Always Free limits relied on
 
@@ -69,7 +69,7 @@ Once, on GitHub:
 
 ## Backups
 
-Each night at 03:30 (New York) the `backup` CronJob uploads one gzipped `pg_dumpall` (VidStream's database and every Label Studio's) to the bucket `vidstream-backups`, which deletes each after 14 days. Clips are not backed up: Box has the videos (#144).
+Each night at 03:30 (New York) the `backup` CronJob uploads one gzipped `pg_dumpall` (VidStream's database and every Label Studio's) to the bucket `vidstream-backups`, which deletes each after 14 days. Clips are not backed up: Box has the videos.
 
 The CronJob uploads to a write-only pre-authenticated request: it cannot list, read or delete backups. Make one for a year; the URL shows only then: put it in `.env` as `BACKUP_URL`, then deploy again. Make a new one before it expires.
 
@@ -97,7 +97,7 @@ gunzip -c dump.sql.gz | kubectl -n vidstream exec -i postgres-0 -- psql -q -U po
 kubectl -n vidstream scale deploy/web deploy/operator --replicas=1
 ```
 
-"Already exists" errors for roles are expected. The web then recreates each dataset's `Dataset`, and the operator its Label Studio, with its database as dumped. Clips are not restored: tasks of videos not fully labeled stay, but their video no longer plays (#144).
+"Already exists" errors for roles are expected. The web then recreates each dataset's `Dataset`, and the operator its Label Studio, with its database as dumped. Clips are not restored: tasks of videos not fully labeled stay, but their video no longer plays.
 
 ## Rotating secrets
 
@@ -113,3 +113,11 @@ Edit `/etc/vidstream/.env`, then deploy again.
   ```
 
 - **Postgres passwords:** read only when the database is first created; changing one also needs `ALTER ROLE` in Postgres.
+
+## Handing over the Box app
+
+The Box app belongs to one person's Box account. Before that account ends, someone else:
+
+1. Creates a Box app (OAuth 2.0, user authentication) with the redirect URI `https://<name>.duckdns.org/login/oauth2/code/box`. Downloads need its **write** scope; VidStream only reads.
+2. Puts its client ID and secret in `/etc/vidstream/.env`, with the stored Box tokens cleared as for `VIDSTREAM_TOKEN_KEY` above: they belong to the old app.
+3. Deploys again. Every member signs in once more; datasets and labels stay.

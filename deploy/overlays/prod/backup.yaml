@@ -1,6 +1,6 @@
 # Nightly backup (#141): every database (VidStream's, each Label Studio's) in one gzipped
 # pg_dumpall, uploaded to the vidstream-backups bucket (infra/oci/backups.tf), which keeps 14 days.
-# Clips are not backed up: Box has the videos (#144).
+# Clips are not backed up: Box has the videos.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
