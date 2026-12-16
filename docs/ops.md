@@ -57,11 +57,11 @@ Terraform refuses other values (`infra/oci/variables.tf`).
 
 ## Releases
 
-A tag `vX.Y.Z` on main runs `.github/workflows/release.yml`: check, both images built and pushed by digest, scanned (Trivy), tagged, a GitHub Release, then the deploy. Running the workflow by hand with an older tag deploys it again: the rollback.
+A tag `vX.Y.Z` on main runs `.github/workflows/release.yml`: check, both images built and pushed by digest, scanned (Trivy), tagged, a GitHub Release, then the deploy. Running the workflow by hand from a tag deploys it again, e.g. the rollback: `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z` (from main, the environment refuses it).
 
 Once, on GitHub:
 
-- Environment `production` (optionally with required reviewers), holding:
+- Environment `production`, deployable from tags `v*` only (optionally with required reviewers), holding:
   - variable `DEPLOY_HOST`: `<name>.duckdns.org`;
   - variable `DEPLOY_KNOWN_HOSTS`: the host's key, from `ssh-keyscan -t ed25519 <host>` checked against the host's own `/etc/ssh/ssh_host_ed25519_key.pub`;
   - secret `DEPLOY_SSH_KEY`: the private key matching `deploy_ssh_public_key` (infra/oci).

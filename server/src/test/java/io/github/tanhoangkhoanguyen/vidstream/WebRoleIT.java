@@ -203,7 +203,9 @@ class WebRoleIT {
             "No videos yet",
             "25% labeled (1 of 4 clips)",
             "<progress value=\"1\" max=\"4\">",
-            "action=\"/datasets/a/merges\"");
+            "action=\"/datasets/a/merges\"")
+        // No failed videos: nothing to retry.
+        .doesNotContain("retry-failed");
     assertThat(mvc.get().uri("/datasets/b").with(member)).hasStatus(HttpStatus.NOT_FOUND);
   }
 
@@ -216,6 +218,21 @@ class WebRoleIT {
     assertThat(mvc.post().uri("/datasets/b/scan").with(member).with(csrf()))
         .hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.post().uri("/datasets/a/scan").with(member)).hasStatus(HttpStatus.FORBIDDEN);
+  }
+
+  /** What a retry resets: FailedVideosIT. */
+  @Test
+  void membersRetryFailedVideosWithCsrf() {
+    var member = oauth2Login().authorities(DatasetAuthorities.of("a"));
+    assertThat(mvc.post().uri("/datasets/a/retry-failed").with(member).with(csrf()))
+        .hasStatus(HttpStatus.FOUND)
+        .hasRedirectedUrl("/datasets/a")
+        .flash()
+        .containsEntry("notice", "Failed videos retried: 0.");
+    assertThat(mvc.post().uri("/datasets/b/retry-failed").with(member).with(csrf()))
+        .hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.post().uri("/datasets/a/retry-failed").with(member))
+        .hasStatus(HttpStatus.FORBIDDEN);
   }
 
   MockMvcTester.MockMvcRequestBuilder merge(String dataset, String tasks) {
